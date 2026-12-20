@@ -18,7 +18,7 @@ from hc_counsel import header_judges, parse_counsel, HC_PARSER_VERSION  # noqa: 
 from hc import hc_outcome  # noqa: E402
 
 BUCKET = "https://indian-high-court-judgments.s3.amazonaws.com"
-BUDGET_MB = int(os.environ.get("HC_DB_BUDGET_MB", "400"))   # free plan: 500 MB; checked again right before every write
+BUDGET_MB = int(os.environ.get("HC_DB_BUDGET_MB", "440"))   # free plan: 500 MB, leave 60 MB headroom; checked again right before every write
 OUT = {"pet_win": "p", "res_win": "r", "partial": "h"}
 MIN_LISTED = 3          # advocates with fewer cases are reachable from case pages but not listed in search
 
@@ -248,7 +248,8 @@ def write_cases(con, court, cslug, bench, cases, reload=False, arc_id=None):
         cnrs = list(cases)
         old = {}
         for i in range(0, len(cnrs), 5000):
-            for r in cur.execute("select cnr, decided, first_order, orders, title, judge, disposal, adv_ids, sides, pdf_arc, pdf_off, pdf_len from hc_cases where cnr = any(%s)", (cnrs[i:i+5000],)):
+            for r in cur.execute("select c.cnr, c.decided, c.first_order, c.orders, c.title, j.val, d.val, c.adv_ids, c.sides, c.pdf_arc, c.pdf_off, c.pdf_len from hc_cases c "
+                                     "left join hc_terms j on j.id=c.judge_id left join hc_terms d on d.id=c.disp_id where c.cnr = any(%s)", (cnrs[i:i+5000],)):
                 old[r[0]] = r
         out = []
         for cnr, c in cases.items():
@@ -275,12 +276,17 @@ def write_cases(con, court, cslug, bench, cases, reload=False, arc_id=None):
                 orders = min(32000, max(orders, o[3]) if reload else orders + o[3])   # a re-read archive must not count its orders twice
             out.append((cnr, court, bench, decided, first, orders, (title or "")[:160], (judge or "")[:100], (disp or "")[:60],
                         OUT.get(hc_outcome(disp)), list(ids_sides), "".join(ids_sides.values()), *pdf))
+        # bench, judge and disposal repeat across thousands of cases: store each string once in hc_terms
+        vals = sorted({v for o in out for v in (o[2], o[7], o[8]) if v})
+        cur.execute("insert into hc_terms(val) select unnest(%s::text[]) on conflict (val) do nothing", (vals,))
+        term = dict(cur.execute("select val, id from hc_terms where val = any(%s)", (vals,)).fetchall())
+        out = [(o[0], o[1], term.get(o[2]), o[3], o[4], o[5], o[6], term.get(o[7]), term.get(o[8]), *o[9:]) for o in out]
         for i in range(0, len(out), 2000):
             cur.executemany(
-                "insert into hc_cases(cnr, court, bench, decided, first_order, orders, title, judge, disposal, outcome, adv_ids, sides, pdf_arc, pdf_off, pdf_len) "
+                "insert into hc_cases(cnr, court, bench_id, decided, first_order, orders, title, judge_id, disp_id, outcome, adv_ids, sides, pdf_arc, pdf_off, pdf_len) "
                 "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (cnr) do update set "
-                "decided=excluded.decided, first_order=excluded.first_order, orders=excluded.orders, title=excluded.title, judge=excluded.judge, "
-                "disposal=excluded.disposal, outcome=excluded.outcome, adv_ids=excluded.adv_ids, sides=excluded.sides, "
+                "decided=excluded.decided, first_order=excluded.first_order, orders=excluded.orders, title=excluded.title, judge_id=excluded.judge_id, "
+                "disp_id=excluded.disp_id, outcome=excluded.outcome, adv_ids=excluded.adv_ids, sides=excluded.sides, "
                 "pdf_arc=excluded.pdf_arc, pdf_off=excluded.pdf_off, pdf_len=excluded.pdf_len", out[i:i+2000])
 
 
