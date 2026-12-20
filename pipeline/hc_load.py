@@ -18,7 +18,7 @@ from hc_counsel import parse_counsel, HC_PARSER_VERSION  # noqa: E402
 from hc import hc_outcome  # noqa: E402
 
 BUCKET = "https://indian-high-court-judgments.s3.amazonaws.com"
-BUDGET_MB = int(os.environ.get("HC_DB_BUDGET_MB", "440"))
+BUDGET_MB = int(os.environ.get("HC_DB_BUDGET_MB", "400"))   # free plan: 500 MB; checked again right before every write
 OUT = {"pet_win": "p", "res_win": "r", "partial": "h"}
 MIN_LISTED = 3          # advocates with fewer cases are reachable from case pages but not listed in search
 
@@ -196,6 +196,9 @@ def load_archive(arc, etag, workers):
                 merge(pending[f], [])
     t1 = time.time()
     with db() as con:
+      if db_mb(con) >= BUDGET_MB:
+          print(f"  {arc}: database at budget, not written", file=sys.stderr)
+          return
       write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]})
       con.execute("insert into hc_progress(archive, etag, files, with_counsel) values (%s,%s,%s,%s) "
                 "on conflict (archive) do update set etag=excluded.etag, files=excluded.files, with_counsel=excluded.with_counsel, loaded_at=now()",
