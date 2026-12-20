@@ -78,8 +78,21 @@ def plan(a):
             arc = key[len("data/tar/"):]
             if done.get(arc) != f"{etag}:{HC_PARSER_VERSION}":
                 todo.append((arc, size))
+    # S3 lists courts alphabetically, so a size cap taken in that order starved the last courts (Uttarakhand,
+    # Delhi, Rajasthan). Order instead by: year (newest first), never-loaded before re-reads, then round-robin
+    # across courts, each court's newest part first.
+    def year(arc): return int(re.search(r"year=(\d+)", arc).group(1))
+    def court_of(arc): return re.search(r"court=([^/]+)", arc).group(1)
+    groups = collections.defaultdict(list)
+    for arc, size in todo:
+        groups[(year(arc), arc in done, court_of(arc))].append((arc, size))
+    rank = {}
+    for (y, reread, c), arcs in groups.items():
+        for i, (arc, size) in enumerate(sorted(arcs, reverse=True)):
+            rank[arc] = (-y, reread, i, c)
+    todo.sort(key=lambda t: rank[t[0]])
     pick, total = [], 0
-    for arc, size in todo:                                  # newest years first, as listed
+    for arc, size in todo:
         if total + size > a.max_gb * 1e9:
             break
         pick.append((arc, size)); total += size
@@ -87,11 +100,14 @@ def plan(a):
     by_court = collections.defaultdict(list)
     for arc, size in pick:
         by_court[re.search(r"court=([^/]+)", arc).group(1)].append((arc, size))
-    jobs = [[] for _ in range(a.jobs)]
     load = [0] * a.jobs
+    job_of = {}
     for court, arcs in sorted(by_court.items(), key=lambda kv: -sum(s for _, s in kv[1])):
         i = load.index(min(load))
-        jobs[i] += [x for x, _ in arcs]; load[i] += sum(s for _, s in arcs)
+        job_of[court] = i; load[i] += sum(s for _, s in arcs)
+    jobs = [[] for _ in range(a.jobs)]
+    for arc, _ in pick:                                     # keep the round-robin order inside each job too
+        jobs[job_of[court_of(arc)]].append(arc)
     jobs = [" ".join(j) for j in jobs if j]
     room = used < BUDGET_MB
     print(f"{len(todo)} archives pending, {len(pick)} picked ({total/1e9:.1f} GB) in {len(jobs)} jobs; database {used:.0f}/{BUDGET_MB} MB", file=sys.stderr)
