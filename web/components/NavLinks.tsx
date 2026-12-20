@@ -7,6 +7,7 @@ import { T } from "@/lib/i18n";
 const NAV: [string, string, string][] = [
   ["/find/", "Find advocates", "वकील खोजें"],
   ["/track/", "Track a case", "केस ट्रैक करें"],
+  ["/cause-lists/", "Cause lists", "वाद सूचियाँ"],
   ["/compare/", "Compare", "तुलना"],
   ["/high-courts/", "High Courts", "हाई कोर्ट"],
   ["/judgments/", "Judgments", "फ़ैसले"],

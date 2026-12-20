@@ -1,0 +1,5 @@
+Public intermediate CA certificates that some court servers do not send with their own certificate
+(an incomplete TLS chain). Loaded in addition to the system trust store so that TLS is still fully
+verified. None of these is a self-signed root: each chains to a root already in the system store.
+
+Used by pipeline/causelists/common.py.

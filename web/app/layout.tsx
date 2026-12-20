@@ -3,6 +3,8 @@ import Link from "next/link";
 import { IBM_Plex_Serif, IBM_Plex_Sans, IBM_Plex_Sans_Devanagari } from "next/font/google";
 import Search from "@/components/Search";
 import NavLinks from "@/components/NavLinks";
+import GuideLauncher from "@/components/GuideLauncher";
+import { FEATURES } from "@/lib/features";
 import { LangToggle } from "@/lib/i18n";
 import "./globals.css";
 import summary from "@/data/summary.json";
@@ -47,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         <main id="main" className="flex-1 min-w-0">{children}</main>
+        {FEATURES.guide && <GuideLauncher floating />}
         <footer className="border-t rule mt-16 bg-panel">
           <div className="max-w-6xl mx-auto px-4 sm:px-5 py-10 text-[13px] text-muted grid gap-8 md:grid-cols-3">
             <div>
@@ -59,6 +62,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div className="grid gap-1.5 content-start">
               <Link href="/find/" className="hover:text-ink">Find advocates for a kind of case</Link>
               <Link href="/track/" className="hover:text-ink">Track a case</Link>
+              <Link href="/cause-lists/" className="hover:text-ink">Cause lists</Link>
+              {FEATURES.guide && <Link href="/guide/" className="hover:text-ink">Guide: which court, what next</Link>}
               <Link href="/help/" className="hover:text-ink">Help: court records in plain words</Link>
               <Link href="/rankings/" className="hover:text-ink">Rankings</Link>
               <Link href="/high-courts/" className="hover:text-ink">High Courts</Link>
