@@ -98,9 +98,38 @@ export default function Methodology() {
         <li><b>Not a measure of competence.</b> Outcomes depend on facts, law, the bench and the client far more than on counsel. Treat these numbers as a record, not a rating.</li>
       </ul>
 
-      <H>7. Reproducibility</H>
+      <H>7. Coverage, history and identity</H>
       <p>
-        The full pipeline (download, extraction, statistics) is open source in this project&rsquo;s repository. Data last built {s.generated}.
+        Every year the open dataset publishes is included, back to 1950. Reports from the 1950s to the 1990s print counsel in older forms
+        (&ldquo;M. C. Setalvad, Attorney-General for India (B. Sen with him), for the appellant&rdquo;); the parser reads these, drops the
+        &ldquo;Agent for&rdquo; lines that belong to the previous case on a shared page, and ignores judges&rsquo; names printed in capitals.
+        Recent reports that put the label first (&ldquo;Advs. for the Appellant(s): &hellip;&rdquo;) are read too.
+      </p>
+      <p className="mt-3">
+        Names are matched after removing honorifics, punctuation and spacing. When the same name has no appearance for {12} years or more,
+        the record is split into separate profiles, one per era, and each is labelled with its years: the two are almost always different
+        people. Common names can still merge contemporaries; they are flagged, and anyone can file a correction that is applied on the next
+        build. No bar roll is used: the Bar Council and Advocate-on-Record rolls are not published in a reusable form.
+      </p>
+      <Note>
+        Daily orders and records of proceedings on the Supreme Court website sit behind a captcha. Courtcard does not bypass it and so covers
+        reported judgments only. Bulk access to orders can be sought from the Registry; if it is granted, the pipeline can take it as another source.
+      </Note>
+
+      <H>8. High Courts</H>
+      <p>
+        High Court figures come from the e-Courts case details in the open High Court dataset, where the registry records the advocate for
+        each side and the disposal. Only allowed, dismissed and partly allowed matters are scored; &ldquo;disposed of&rdquo;, withdrawn,
+        infructuous, transferred and default dismissals are shown but not scored. The baseline is the share of favourable outcomes for the same
+        side, court and case type, and rankings need {30} scored outcomes. Government designations (&ldquo;G.A.&rdquo;,
+        &ldquo;C.S.C.&rdquo;, &ldquo;Advocate General&rdquo;) and law firms are not treated as individual advocates.
+      </p>
+
+      <H>9. Updates and reproducibility</H>
+      <p>
+        A scheduled job runs every night. It checks the open datasets for new or changed years, re-parses only those, rebuilds every
+        statistic, runs the parser tests and a sanity check (a build that loses data is never published), and redeploys the site. The full
+        pipeline is open source in this project&rsquo;s repository. Data last built {s.generated}.
       </p>
     </article>
   );

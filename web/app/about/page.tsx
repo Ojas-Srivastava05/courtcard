@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = { title: "About & corrections" };
 
 // TODO(owner): replace with the real grievance officer and contact before launch.
-const CONTACT_EMAIL = "corrections@example.com";
+const CORRECTIONS_URL = "https://github.com/Ojas-Srivastava05/courtcard/issues/new?template=correction.yml";
 
 export default function About() {
   return (
@@ -28,9 +28,10 @@ export default function About() {
       <h2 className="serif text-2xl font-semibold mt-10 mb-3">Request a correction</h2>
       <p>
         Names are read automatically from the reports and mistakes happen: misspellings, two people merged under one name, a wrong side, or a
-        misread outcome. If something about you or a case is wrong, write to{" "}
-        <a className="link" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> with the profile link and the judgment citation. Corrections are
-        reviewed against the published judgment and applied in the next data build. Advocates may also ask for name variants to be merged or
+        misread outcome. If something about you or a case is wrong,{" "}
+        <a className="link" href={CORRECTIONS_URL} target="_blank" rel="noopener noreferrer">file a correction</a> with the profile link and the
+        judgment citation. Corrections are reviewed against the published judgment, recorded in <code>pipeline/corrections.json</code> and
+        applied automatically in the next daily build. Advocates may also ask for name variants to be merged or
         split.
       </p>
 

@@ -1,0 +1,5 @@
+{
+  "_doc": "Manual fixes applied on every build. 'aliases' maps a name as printed to the name it should count under (merges variants). 'ignore' lists printed names that are not advocates.",
+  "aliases": {},
+  "ignore": []
+}

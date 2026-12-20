@@ -1,4 +1,5 @@
 "use client";
+import { asset } from "@/lib/links";
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -11,7 +12,7 @@ export default function ClientProfile() {
   const [p, setP] = useState<Profile | null | "missing">(null);
   useEffect(() => {
     if (!id || !/^[a-z0-9-]+$/.test(id)) { setP("missing"); return; }
-    fetch(`/data/adv/${id}.json`).then((r) => (r.ok ? r.json() : "missing")).then((d) => {
+    fetch(asset(`/data/adv/${id}.json`)).then((r) => (r.ok ? r.json() : "missing")).then((d) => {
       setP(d);
       if (d !== "missing") document.title = `${d.name} | Courtcard`;
     });

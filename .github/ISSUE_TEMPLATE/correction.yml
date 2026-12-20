@@ -1,0 +1,32 @@
+name: Correction
+description: Report a wrong name, merged or split advocates, a wrong side or a misread outcome.
+title: "Correction: "
+labels: [correction]
+body:
+  - type: input
+    id: profile
+    attributes:
+      label: Profile link
+      placeholder: https://ojas-srivastava05.github.io/courtcard/advocates/...
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong
+      options:
+        - Name spelt wrongly
+        - Two different advocates merged into one profile
+        - One advocate split across several profiles
+        - Wrong side (petitioner / respondent)
+        - Outcome misread
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: Details
+      description: The judgment citation(s) and what the record should say.
+    validations:
+      required: true

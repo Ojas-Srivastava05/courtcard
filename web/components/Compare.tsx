@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { CaseRow, Profile, Rec } from "@/lib/data";
 import Search from "@/components/Search";
-import { profileHref } from "@/lib/links";
+import { profileHref, asset, pdfUrl } from "@/lib/links";
 import { fmtDate, pct, pts, ptsClass, RESULT_LABEL, SIDE_LABEL } from "@/lib/fmt";
 
 function useProfile(slug: string | null) {
@@ -13,7 +13,7 @@ function useProfile(slug: string | null) {
   useEffect(() => {
     if (!slug) { setP(null); return; }
     let live = true;
-    fetch(`/data/adv/${slug}.json`).then((r) => (r.ok ? r.json() : null)).then((d) => live && setP(d));
+    fetch(asset(`/data/adv/${slug}.json`)).then((r) => (r.ok ? r.json() : null)).then((d) => live && setP(d));
     return () => { live = false; };
   }, [slug]);
   return p;
@@ -89,7 +89,7 @@ export default function Compare() {
                       {opposed.map(({ a: x, b: y }) => (
                         <tr key={x.id}>
                           <td className="num text-muted whitespace-nowrap">{fmtDate(x.d)}</td>
-                          <td className="min-w-72"><a className="link font-medium" href={x.pdf} target="_blank" rel="noopener noreferrer">{x.t}</a><div className="text-xs text-muted mt-1">{x.cite}</div></td>
+                          <td className="min-w-72"><a className="link font-medium" href={pdfUrl(x.id)} target="_blank" rel="noopener noreferrer">{x.t}</a><div className="text-xs text-muted mt-1">{x.cite}</div></td>
                           <td><span className={`res res-${x.r}`}>{RESULT_LABEL[x.r]}</span><div className="text-xs text-muted mt-1">{SIDE_LABEL[x.side]} · {x.role}</div></td>
                           <td><span className={`res res-${y.r}`}>{RESULT_LABEL[y.r]}</span><div className="text-xs text-muted mt-1">{SIDE_LABEL[y.side]} · {y.role}</div></td>
                         </tr>

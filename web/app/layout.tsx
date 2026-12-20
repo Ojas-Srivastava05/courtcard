@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Source_Serif_4, Inter } from "next/font/google";
 import Search from "@/components/Search";
 import "./globals.css";
+import summary from "@/data/summary.json";
+import hcSummary from "@/data/hc_summary.json";
 
 const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], weight: ["500", "600", "700"] });
 const body = Inter({ variable: "--font-body", subsets: ["latin"] });
@@ -30,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
             <nav className="hidden md:flex gap-6 text-sm font-medium text-ink-2">
               <Link href="/rankings/" className="hover:text-accent">Rankings</Link>
+              <Link href="/high-courts/" className="hover:text-accent">High Courts</Link>
               <Link href="/compare/" className="hover:text-accent">Compare advocates</Link>
               <Link href="/methodology/" className="hover:text-accent">Methodology</Link>
               <Link href="/about/" className="hover:text-accent">About</Link>
@@ -40,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
           <nav className="md:hidden border-t rule flex gap-5 px-5 h-10 items-center text-sm font-medium text-ink-2 overflow-x-auto whitespace-nowrap">
             <Link href="/rankings/">Rankings</Link>
+            <Link href="/high-courts/">High Courts</Link>
             <Link href="/compare/">Compare</Link>
             <Link href="/methodology/">Methodology</Link>
             <Link href="/about/">About</Link>
@@ -51,19 +55,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div>
               <div className="serif text-lg font-semibold text-ink mb-2">Courtcard</div>
               <p>
-                An independent statistical record of appearances in reported judgments of the Supreme Court of India. Not affiliated with the Court
-                or any Bar body. It does not assess professional competence and is not legal advice.
+                An independent statistical record of appearances in reported judgments of the Supreme Court of India ({summary.years[0]}–{summary.years[1]})
+                and in High Court cases. Not affiliated with any court or Bar body. It does not assess professional competence and is not legal advice.
               </p>
             </div>
             <div className="grid gap-1.5 content-start">
               <Link href="/rankings/" className="hover:text-ink">Rankings</Link>
+              <Link href="/high-courts/" className="hover:text-ink">High Courts</Link>
               <Link href="/compare/" className="hover:text-ink">Compare advocates</Link>
               <Link href="/methodology/" className="hover:text-ink">Methodology</Link>
               <Link href="/about/" className="hover:text-ink">About &amp; corrections</Link>
             </div>
             <p>
-              Source: &ldquo;Indian Supreme Court Judgments&rdquo;, AWS Open Data Registry (CC-BY-4.0), from the Supreme Court of India eCourts
-              portal. Every figure links to the underlying judgments.
+              Sources: &ldquo;Indian Supreme Court Judgments&rdquo; and &ldquo;Indian High Court Judgments&rdquo;, AWS Open Data Registry
+              (CC-BY-4.0), from the eCourts portals. Every figure links to the underlying record.
+              <br /><br />Updated automatically every night. Last update {summary.generated}
+              {" "}({summary.judgments.toLocaleString("en-IN")} Supreme Court judgments, {hcSummary.cases.toLocaleString("en-IN")} High Court cases).
             </p>
           </div>
         </footer>

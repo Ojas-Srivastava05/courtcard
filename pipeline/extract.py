@@ -7,10 +7,15 @@ Handles two layouts:
 """
 import re
 
+# Bump when extraction logic changes: CI then re-parses every year from source.
+PARSER_VERSION = "2026.12.20-2"
+
 END_RE = re.compile(
     r"Judgment\s*/\s*Order\s+of\s+the\s+Supreme\s+Court"
-    r"|(?:Judgment|Order)s?\s+of\s+the\s+Court\s+(?:was|were)\s+delivered\s+by"
-    r"|\n\s*(?:JUDGMENT|ORDER)\s*\n",
+    r"|(?:Judgment|Order)s?\s+of\s+[^.]{0,220}?(?:was|were)\s+delivered"       # "...of the Court / of X, Y JJ. was delivered by"
+    r"|(?:The\s+)?(?:Court|following)\s+(?:delivered\s+the\s+following|(?:Judgment|Order)s?\s+(?:of\s+the\s+Court\s+)?(?:was|were)\s+delivered)"
+    r"|\n\s*(?:JUDGMENT|ORDER)\s*\n"
+    r"|\n\s*(?:19|20)\d\d\.\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|[A-Z][a-z]{2}\.?)\s+\d{1,2}\b",  # "1961. February 16."
     re.I,
 )
 START_RE = re.compile(r"Appearances\s+for\s+Parties", re.I)
@@ -18,24 +23,40 @@ START_RE = re.compile(r"Appearances\s+for\s+Parties", re.I)
 SIDE_RE = re.compile(
     r"for\s*the\s*(appearing\s+part(?:y|ies)|appellants?|petitioners?|respondents?|"
     r"interven[eo]rs?|applicants?|complainants?|accused|caveators?|parties|"
-    r"state|union\s+of\s+india|amicus(?:\s+curiae)?)",
+    r"state|union\s+of\s+india|amicus(?:\s+curiae)?)"
+    r"|for\s+(appellants?|petitioners?|respondents?|interveners?|interveners?)\b",   # older reports drop "the"
     re.I,
 )
+# 2026+ reports put the label first: "Advs. for the Appellant(s): A, B, C."
+LABEL_FIRST_RE = re.compile(
+    r"(?:Advs?|Advocates?|Counsel|Sr\.?\s*Advs?)\.?\s+for\s+the\s+"
+    r"(appellants?|petitioners?|respondents?|interven[eo]rs?|applicants?|complainants?|accused|caveators?|amicus(?:\s+curiae)?)"
+    r"\s*(?:\(\s*s\s*\))?\s*(?:Nos?\.?\s*[\d,\s&\-to and]+)?\s*:",
+    re.I,
+)
+# Advocates-on-record lines ("Agent for the appellants: X.") at the top of an old PDF belong to the
+# previous case on the same page, so they are removed before parsing.
+AGENT_RE = re.compile(r"Agents?\s+for\s+(?:the\s+)?[\w .,()&]{0,80}?[:\-\u2013\u2014]+[^\n]*", re.I)
 PET = ("appellant", "petitioner", "applicant", "complainant", "accused")
 RES = ("respondent", "state", "union", "caveator")
 
 TITLE_RE = re.compile(r"^(?:Mr|Ms|Mrs|Miss|Dr|Prof|Shri|Smt|Sh)\.?\s+", re.I)
 SENIOR_RE = re.compile(r"\bS(?:r|enior)\.?\s*Adv(?:ocate)?s?\.?|\bSr\.?\s*Counsel", re.I)
 OFFICER_RE = re.compile(
-    r"\b(Solicitor\s+General|Attorney\s+General|Additional\s+Solicitor\s+General|"
-    r"Additional\s+Advocate\s+General|Advocate\s+General|ASG|SG|AG|AAG|A\.S\.G\.?|S\.G\.?|A\.A\.G\.?)\b\.?"
+    r"\b(Additional\s+Solicitor[\s-]+General|Solicitor[\s-]+General|Attorney[\s-]+General|"
+    r"Additional\s+Advocate[\s-]+General|Advocate[\s-]+General|Soli\.?\s*Genl?|Addl\.?\s*Sol(?:icitor)?\.?\s*Genl?|"
+    r"ASG|SG|AG|AAG|A\.S\.G\.?|S\.G\.?|A\.A\.G\.?)\b\.?(?:\s+(?:for|of)\s+(?:India|the\s+State(?:\s+of\s+[A-Z][a-z]+)?|[A-Z][a-z]+(?:\s+Pradesh)?))?"
 )
 AOR_RE = re.compile(r"\(?\bA\.?O\.?R\.?\)?", re.I)
 STOP_RE = re.compile(
     r"\d|Court|Judgment|Judgement|Order|Appeal|Petition|Tribunal|Jurisdiction|High|Bench|"
     r"dated|Hon|Case|Commission|Government|Ministry|Registrar|Department|Office|Law\s+Offices|"
     r"\bfor\b|\bof\b|\bin\b|\bthe\b|Associates|Chambers|Partners|\bLLP\b|\bM/s\b|"
-    r"Supreme|Reports|Held|Section|Act\b|Rules?\b|None|\bAdvs?\b|appear",
+    r"Supreme|Reports|Held|Section|Act\b|Rules?\b|None|\bAdvs?\b|appear|\bAgents?\b|Others?\b|Another|\bAnr\b|\bOrs\b|"
+    r"Excise|Customs|Commissioner|Collector|Union|\bState\b|General\b|India\b|Delhi|Bombay|Calcutta|Madras|Bihar|Mysore|"
+    r"Pradesh|Bengal|Punjab|Kerala|Rajasthan|Gujarat|Assam|Orissa|Odisha|Haryana|Karnataka|Maharashtra|Hyderabad|Lucknow|"
+    r"Allahabad|Patna|Nagpur|Jammu|Kashmir|Tamil|Andhra|Telangana|Goa\b|Sikkim|Manipur|Tripura|Meghalaya|Uttar|Madhya|"
+    r"\bwith\b|\bhim\b|(?-i:\bvs?\.?\s)|Ltd|Limited|Company|Corporation|Bank\b|Mills|Bench|\bC\.\s*J\b|\bJJ\b|Leave|Heard",
     re.I,
 )
 MARGIN_RE = re.compile(r"^\s*[A-H]\s*$", re.M)  # classic SCR margin letters
@@ -65,14 +86,25 @@ def _clean(text):
 
 
 def counsel_block(text):
-    """Return the raw text that lists counsel, or None."""
-    head = text[:60000]
+    """Return the raw text that lists counsel, or None.
+
+    Old reports start mid-way through the previous case on the same page, so the first
+    end-of-headnote marker may belong to that case: take the first marker whose preceding
+    window actually lists counsel ("... for the appellant")."""
+    head = AGENT_RE.sub(" ", text[:60000])
     m_start = START_RE.search(head)
-    m_end = END_RE.search(head, m_start.end() if m_start else 0)
-    if not m_end:
-        return None
-    if m_start and m_end.start() - m_start.end() < 4000:
-        return _clean(head[m_start.end(): m_end.start()])
+    if m_start:
+        m_end = END_RE.search(head, m_start.end())
+        if m_end and m_end.start() - m_start.end() < 4000:
+            return _clean(head[m_start.end(): m_end.start()])
+    for m_end in END_RE.finditer(head):
+        blk = _window_block(head, m_end)
+        if blk:
+            return blk
+    return None
+
+
+def _window_block(head, m_end):
     window = head[max(0, m_end.start() - 3500): m_end.start()]
     # Counsel sentences end with "for the <side>." – the block starts after the last
     # non-counsel sentence ("...of 2012." / "...JURISDICTION : ..."), approximated by
@@ -123,7 +155,31 @@ def _names(seg):
     return out
 
 
+PARTICLES = {"de", "da", "del", "di", "van", "von", "bin", "ud", "ul", "din", "al", "e", "y"}
+
+
+def _looks_like_name(p):
+    toks = p.split()
+    if len(toks) < 2:            # single words are almost always headers, places or OCR debris
+        return False
+    if re.search(r"[{}!?;:_\"$%=<>@#\\]", p):   # OCR debris
+        return False
+    for t in toks:               # "As regards buffaloes", "Even otherwise": prose, not a name
+        if t[0].islower() and t.strip(".") not in PARTICLES:
+            return False
+    for t in toks:
+        letters = re.sub(r"[^A-Za-z]", "", t)
+        # judges' names in the bench line are printed in capitals ("MUKHERJEA", "MuKHERJEA")
+        if len(letters) >= 4 and sum(ch.isupper() for ch in letters) >= 3:
+            return False
+    return True
+
+
 def _names_chunk(seg):
+    seg = re.sub(r"[()\[\]•·*~|]", ",", seg)                       # "(B. Sen with him)" -> separate names
+    seg = re.sub(r"\bwith\s+(?:him|her|them)\b", ",", seg, flags=re.I)
+    seg = re.sub(r"(?<=[a-z])and(?=[A-Z])", ", ", seg)              # "MukherjeeandR. Gopal"
+    seg = re.sub(r"(?<=[a-z]{3})\.\s+(?=[A-Z])", ", ", seg)    # "Nath Rath. Arundhati Katju" / "...of Bombay. M. C. Setalvad"
     # "Tushar Mehta, SG Kapil Sibal" (missing comma): the title closes the previous name.
     seg = re.sub(r"\b(A\.?S\.?G|S\.?G|A\.?A\.?G|AG)\.?\s+(?=[A-Z][a-z])", r"\1, ", seg)
     seg = re.sub(r"\bS(?:r|enior)\.?\s*(?:Adv(?:ocate)?s?|Counsel)\b\.?", " SRADV ,", seg, flags=re.I)
@@ -143,6 +199,7 @@ def _names_chunk(seg):
         aor = bool(AOR_RE.search(part)) and len(part) > 5
         p = OFFICER_RE.sub("", part)
         p = AOR_RE.sub("", p) if aor else p
+        p = re.sub(r"(?<=[a-z])/(?=[a-z])", "l", p)   # OCR reads "l" as "/" ("La/it Kumar")
         p = TITLE_RE.sub("", p.strip(" .()-"))
         p = re.sub(r"\s+", " ", p).strip(" .()-")
         is_name = (
@@ -151,11 +208,12 @@ def _names_chunk(seg):
             and not STOP_RE.search(p)
             and len(p.split()) <= 6
             and p[0].isupper()
+            and _looks_like_name(p)
         )
         if is_name:
             out.append([p, senior, officer, aor])
-        elif out and (senior or officer or aor) and len(p) < 4:  # noqa
-            # designation on its own token: "X, Sr. Adv." / "Tushar Mehta, SG"
+        elif out and (senior or officer or aor) and (len(p) < 4 or officer):
+            # designation on its own token: "X, Sr. Adv." / "Tushar Mehta, SG" / "X, Attorney-General for India"
             out[-1][1] |= senior
             out[-1][2] = out[-1][2] or officer
             out[-1][3] |= aor
@@ -163,7 +221,8 @@ def _names_chunk(seg):
 
 
 def _officer(tok):
-    t = tok.replace(".", "").upper()
+    t = re.sub(r"\s+", " ", tok.replace(".", "").replace("-", " ")).upper().strip()
+    t = {"SOLI GENL": "SG", "SOLI GEN": "SG", "ADDL SOL GENL": "ASG", "ADDL SOLICITOR GENL": "ASG", "ADDL SOL GEN": "ASG"}.get(t, t)
     if t in ("SG", "SOLICITOR GENERAL"):
         return "Solicitor General"
     if t in ("ASG", "ADDITIONAL SOLICITOR GENERAL"):
@@ -183,9 +242,11 @@ def parse_counsel(text):
     if not block:
         return []
     flat = re.sub(r"\s+", " ", block)
+    if LABEL_FIRST_RE.search(flat):
+        return _parse_label_first(flat)
     res, last, seen = [], 0, set()
     for m in SIDE_RE.finditer(flat):
-        side = _side(m.group(1))
+        side = _side(m.group(1) or m.group(2))
         seg = flat[last: m.start()]
         last = m.end()
         nxt = flat.find(".", last)
@@ -193,6 +254,23 @@ def parse_counsel(text):
             last = nxt + 1
         if side == "other":
             continue
+        for name, senior, officer, aor in _names(seg):
+            k = (name_key(name), side)
+            if k in seen:
+                continue
+            seen.add(k)
+            res.append({"name": name, "side": side, "senior": senior, "officer": officer, "aor": aor})
+    return res
+
+
+def _parse_label_first(flat):
+    labels = list(LABEL_FIRST_RE.finditer(flat))
+    res, seen = [], set()
+    for i, m in enumerate(labels):
+        side = _side(m.group(1))
+        if side == "other":
+            continue
+        seg = flat[m.end(): labels[i + 1].start() if i + 1 < len(labels) else len(flat)]
         for name, senior, officer, aor in _names(seg):
             k = (name_key(name), side)
             if k in seen:

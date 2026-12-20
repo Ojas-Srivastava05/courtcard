@@ -1,4 +1,5 @@
 "use client";
+import { asset, pdfUrl } from "@/lib/links";
 
 import { useEffect, useMemo, useState } from "react";
 import type { CaseRow } from "@/lib/data";
@@ -14,7 +15,7 @@ export default function CaseLog({ slug, initial, total }: { slug: string; initia
   const wantAll = limit > initial.length || !!(area || result || side);
   useEffect(() => {
     if (!wantAll || all) return;
-    fetch(`/data/adv/${slug}.json`).then((r) => r.json()).then((d) => setAll(d.cases));
+    fetch(asset(`/data/adv/${slug}.json`)).then((r) => r.json()).then((d) => setAll(d.cases));
   }, [wantAll, all, slug]);
   const cases = all ?? initial;
   const areas = useMemo(() => [...new Set(cases.map((c) => c.area))].sort(), [cases]);
@@ -54,7 +55,7 @@ export default function CaseLog({ slug, initial, total }: { slug: string; initia
               <tr key={c.id + c.side}>
                 <td className="whitespace-nowrap text-muted num">{fmtDate(c.d)}</td>
                 <td className="min-w-80">
-                  <a href={c.pdf} target="_blank" rel="noopener noreferrer" className="link font-medium">{c.t}</a>
+                  <a href={pdfUrl(c.id)} target="_blank" rel="noopener noreferrer" className="link font-medium">{c.t}</a>
                   <div className="text-xs text-muted mt-1">
                     {[c.cite, c.nc, c.judge && `${c.judge}, J.`, c.area].filter(Boolean).join(" · ")}
                   </div>

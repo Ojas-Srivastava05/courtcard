@@ -11,3 +11,6 @@ web/data/
 web/public/data/
 deploy/.aws-state
 .claude/
+data/sample/
+data/hc/
+data/parsed/

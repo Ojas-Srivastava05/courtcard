@@ -11,7 +11,7 @@ export type CaseRow = {
   id: string; d: string; t: string; cite: string; nc: string;
   side: "pet" | "res" | "unk"; role: string; r: "W" | "L" | "D" | "-";
   o: string; disp: string; area: string; juris: string; judge: string;
-  exp: number | null; pdf: string; argued: boolean; inferred: boolean;
+  exp: number | null; pdf?: string; argued: boolean; inferred: boolean;
 };
 
 export type Profile = {

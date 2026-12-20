@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { profileHref } from "@/lib/links";
+import { profileHref , asset } from "@/lib/links";
 
 type Row = [string, string, number];
 
@@ -20,7 +20,7 @@ export default function Search({ placeholder = "Find an advocate…", autoFocus 
 
   useEffect(() => {
     if (rows || !open) return;
-    fetch("/data/search.json").then((r) => r.json()).then((d: Row[]) => { cache = d; setRows(d); });
+    fetch(asset("/data/search.json")).then((r) => r.json()).then((d: Row[]) => { cache = d; setRows(d); });
   }, [open, rows]);
 
   useEffect(() => {

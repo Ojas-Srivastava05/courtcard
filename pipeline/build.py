@@ -1,10 +1,10 @@
 """Build the Courtcard dataset: judgments -> appearances -> advocate stats -> JSON for the site.
 
 usage: .venv/bin/python pipeline/build.py [--min-apps 2]
-Reads  data/meta/<year>.parquet and data/text/<year>/*.txt (see fetch.sh)
+Reads  data/parsed/sc/<year>.jsonl.gz (see sc_parse.py)
 Writes web/data/*.json and web/public/data/adv/<slug>.json
 """
-import argparse, collections, glob, json, math, os, re, shutil, sys
+import argparse, collections, glob, gzip, json, math, os, re, shutil, sys
 from datetime import datetime
 
 import pandas as pd
@@ -25,49 +25,69 @@ GOVT_RE = re.compile(
 SHRINK_K = 15        # pseudo-cases pulling a rate toward its expectation
 MIN_RANKED = 15      # decisive cases needed for a ranked "vs expected" score
 MIN_AREA_RANKED = 8
+PREBUILT = 800       # advocate pages rendered at build time
 
 
 def load_cases():
+    """Read the per-year records written by sc_parse.py (data/parsed/sc/<year>.jsonl.gz)."""
     cases = []
-    for meta_path in sorted(glob.glob(os.path.join(ROOT, "data/meta/*.parquet"))):
-        year = int(os.path.basename(meta_path).split(".")[0])
-        tdir = os.path.join(ROOT, "data/text", str(year))
-        if not os.path.exists(os.path.join(tdir, ".done")):
-            print(f"skip {year}: text not ready")
-            continue
-        meta = pd.read_parquet(meta_path)
-        meta = meta.drop_duplicates("path").set_index("path")
-        for f in sorted(glob.glob(os.path.join(tdir, "*.txt"))):
-            path = os.path.basename(f)[:-len("_EN.txt")]
-            if path not in meta.index:
-                continue
-            row = meta.loc[path]
-            text = open(f, errors="ignore").read()
-            code, src = outcome(row.get("disposal_nature"), text)
-            try:
-                date = datetime.strptime(str(row["decision_date"]), "%d-%m-%Y").strftime("%Y-%m-%d")
-            except ValueError:
-                date = f"{year}-01-01"
-            cases.append({
-                "id": path,
-                "year": year,
-                "date": date,
-                "title": re.sub(r"\s+", " ", str(row["title"] or "")).strip(),
-                "pet": str(row["petitioner"] or ""),
-                "res": str(row["respondent"] or ""),
-                "cite": str(row["citation"] or ""),
-                "nc": str(row["nc_display"] or row["case_id"] or ""),
-                "judge": str(row["judge"] or "").title(),
-                "disposal": str(row["disposal_nature"] or "").strip(),
-                "outcome": code,
-                "outcome_src": src,
-                "juris": jurisdiction(text),
-                "area": subject_area(text),
-                "counsel": mark_arguing(text, parse_counsel(text)),
-                "pdf": PDF_URL.format(y=year, p=path),
-            })
-        print(f"{year}: {sum(1 for c in cases if c['year'] == year)} judgments")
+    for f in sorted(glob.glob(os.path.join(ROOT, "data/parsed/sc/*.jsonl.gz"))):
+        n = 0
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                c = json.loads(line)
+                c["pdf"] = PDF_URL.format(y=c["year"], p=c["id"])
+                cases.append(c)
+                n += 1
+        print(f"{os.path.basename(f)[:4]}: {n} judgments")
+    apply_corrections(cases)
     return cases
+
+
+def apply_corrections(cases):
+    cfg = json.load(open(os.path.join(ROOT, "pipeline/corrections.json")))
+    alias = {name_key(k): v for k, v in cfg.get("aliases", {}).items()}
+    ignore = {name_key(n) for n in cfg.get("ignore", [])}
+    for c in cases:
+        out = []
+        for a in c["counsel"]:
+            k = name_key(a["name"])
+            if k in ignore:
+                continue
+            if k in alias:
+                a = dict(a, name=alias[k])
+            out.append(a)
+        c["counsel"] = out
+
+
+ERA_GAP = 12   # years with no appearance after which the same name is treated as a different person
+
+
+def split_eras(adv, names_seen):
+    """Same normalised name, appearances decades apart -> almost certainly different people."""
+    for k in list(adv):
+        d = adv[k]
+        apps = sorted(d["apps"], key=lambda a: a["case"]["date"])
+        parts, cur = [], [apps[0]]
+        for a in apps[1:]:
+            if a["case"]["year"] - cur[-1]["case"]["year"] >= ERA_GAP:
+                parts.append(cur); cur = []
+            cur.append(a)
+        parts.append(cur)
+        if len(parts) == 1:
+            continue
+        for n, part in enumerate(parts):
+            nk = k if n == 0 else f"{k}~{n + 1}"
+            nd = {"apps": part, "officer": collections.Counter(), "senior_cases": 0, "aor_cases": 0,
+                  "era": [part[0]["case"]["year"], part[-1]["case"]["year"]]}
+            for a in part:
+                if a.get("officer"):
+                    nd["officer"][a["officer"]] += 1
+                nd["senior_cases"] += a.get("senior", False)
+                nd["aor_cases"] += a.get("aor", False)
+            adv[nk] = nd
+            if nk != k:
+                names_seen[nk] = names_seen[k].copy()
 
 
 def side_score(outcome_code, side):
@@ -149,11 +169,14 @@ def build(min_apps):
                 "case": c, "side": a["side"], "role": role, "score": score, "exp": exp,
                 "govt": bool(GOVT_RE.search(party)), "is_key": role in ("Law officer", "Senior", "Lead"),
                 "argued": a.get("argued", False), "inferred": a.get("side_inferred", False),
+                "officer": a["officer"], "senior": a["senior"], "aor": a["aor"],
             })
             if a["officer"]:
                 d["officer"][a["officer"]] += 1
             d["senior_cases"] += a["senior"]
             d["aor_cases"] += a["aor"]
+
+    split_eras(adv, names_seen)
 
     # ---------------- identity + slugs
     keys = [k for k, d in adv.items() if len(d["apps"]) >= min_apps]
@@ -169,13 +192,23 @@ def build(min_apps):
         slug_of[k] = s
         adv[k]["name"] = name
 
+    eras = collections.defaultdict(list)
+    for k, d in adv.items():
+        if "era" in d:
+            eras[k.split("~")[0]].append((d["era"][0], d["era"][1], k))
+
+    def resolve(k, year):
+        if k not in eras:
+            return k
+        return min(eras[k], key=lambda e: 0 if e[0] <= year <= e[1] else min(abs(year - e[0]), abs(year - e[1])))[2]
+
     # ---------------- head-to-head + co-counsel (key counsel only for H2H)
     h2h = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0, 0]))  # w,l,p
     cocounsel = collections.defaultdict(collections.Counter)
     for c in cases:
         ks = {}
         for i, a in enumerate(c["counsel"]):
-            k = name_key(a["name"])
+            k = resolve(name_key(a["name"]), c["year"])
             if k in slug_of:
                 ks.setdefault(a["side"], []).append((k, i, a))
         for side, lst in ks.items():
@@ -247,6 +280,8 @@ def build(min_apps):
             tags.append("Common name: may merge several advocates")
         if len(re.sub(r"[^A-Za-z ]", " ", d["name"]).split()) < 2:
             tags.append("Name may be incomplete")
+        if "era" in d:
+            tags.append(f"Same name also appears in another era: this profile covers {d['era'][0]}\u2013{d['era'][1]}")
         years = sorted({a["case"]["year"] for a in apps})
         profile = {
             "slug": slug_of[k], "name": d["name"], "variants": [n for n, _ in names_seen[k].most_common(5)],
@@ -298,6 +333,11 @@ def build(min_apps):
     json.dump(index, open(os.path.join(WEB, "data/index.json"), "w"), separators=(",", ":"))
     # compact search index for the browser
     json.dump([[i["slug"], i["name"], i["apps"]] for i in index], open(os.path.join(WEB, "public/data/search.json"), "w"), separators=(",", ":"))
+    # Pages are prebuilt only for the busiest PREBUILT advocates (keeps the static site under host limits);
+    # everyone else is rendered in the browser from public/data/adv/<slug>.json.
+    apps_sorted = sorted((i["apps"] for i in index), reverse=True)
+    static_min = max(10, apps_sorted[min(PREBUILT, len(apps_sorted)) - 1]) if apps_sorted else 10
+    json.dump({"static_min": static_min, "generated": summary["generated"]}, open(os.path.join(WEB, "data/static.json"), "w"))
     print(json.dumps({k: summary[k] for k in ("judgments", "with_counsel", "appearances", "advocates_total", "advocates_profiled", "outcomes", "side_mean")}, indent=1))
 
 
@@ -356,7 +396,7 @@ def case_row(a):
         "id": c["id"], "d": c["date"], "t": c["title"][:140], "cite": c["cite"], "nc": c["nc"],
         "side": a["side"], "role": a["role"], "r": res_letter(a["score"]) if a["score"] is not None else "-",
         "o": c["outcome"], "disp": c["disposal"], "area": c["area"], "juris": c["juris"], "judge": c["judge"],
-        "exp": round(a["exp"], 2) if a["exp"] is not None else None, "pdf": c["pdf"],
+        "exp": round(a["exp"], 2) if a["exp"] is not None else None,
         "argued": a["argued"], "inferred": a["inferred"],
     }
 
