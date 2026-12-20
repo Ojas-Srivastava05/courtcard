@@ -1,0 +1,63 @@
+{
+ "generated": "2026-12-20",
+ "cases": 796960,
+ "with_advocate": 793525,
+ "profiles": 12535,
+ "courts": {
+  "allahabad": {
+   "name": "Allahabad High Court",
+   "cases": 537298,
+   "benches": [
+    "Allahabad",
+    "Lucknow"
+   ],
+   "from": "2011-01-17",
+   "to": "2026-06-29",
+   "advocates": 8032
+  },
+  "bombay": {
+   "name": "Bombay High Court",
+   "cases": 186784,
+   "benches": [
+    "Aurangabad",
+    "Bombay (Appellate)",
+    "Bombay (Original)",
+    "Goa",
+    "Kolhapur",
+    "Nagpur",
+    "SPECIAL COURT (TORTS)"
+   ],
+   "from": "1998-11-09",
+   "to": "5000-01-01",
+   "advocates": 3837
+  },
+  "hp": {
+   "name": "High Court of Himachal Pradesh",
+   "cases": 5,
+   "benches": [
+    "Shimla"
+   ],
+   "from": "",
+   "to": "",
+   "advocates": 0
+  },
+  "mp": {
+   "name": "High Court of Madhya Pradesh",
+   "cases": 72873,
+   "benches": [
+    "Gwalior"
+   ],
+   "from": "2000-01-01",
+   "to": "2026-04-07",
+   "advocates": 666
+  }
+ },
+ "min_ranked": 30,
+ "min_profile": 10,
+ "outcomes": {
+  "other": 662815,
+  "pet_win": 89120,
+  "res_win": 44043,
+  "partial": 982
+ }
+}
