@@ -7,7 +7,7 @@
 ### A public record of advocates before the Supreme Court of India and the High Courts
 
 Appearances, roles and case outcomes for every advocate named in **43,600 Supreme Court judgments since 1950**<br />
-and **{HC_TOTAL} High Court cases across all 25 High Courts**, each outcome measured against a fair baseline for the side represented.<br />
+and **over 10 lakh High Court cases across all 25 High Courts**, each outcome measured against a fair baseline for the side represented.<br />
 <sub>Rebuilt automatically every night from the open court datasets. No one has to press a button.</sub>
 
 <br />
@@ -106,7 +106,7 @@ to the judgment it came from.
     </td>
     <td width="50%" valign="top">
       <h4>High Courts</h4>
-      Every High Court: counsel are read from the judgments and orders themselves ({HC_DB} cases so far, newest
+      Every High Court: counsel are read from the judgments and orders themselves (2,30,000+ cases so far, newest
       first, more every night), plus 7,96,960 registry cases. Search any advocate, open a profile with opponents and
       co-counsel, or open a case by its CNR number.
     </td>
@@ -133,9 +133,9 @@ to the judgment it came from.
 | Advocate profiles (2+ appearances) | **25,045** |
 | Period | **1950 – 2026** |
 | **High Courts** | |
-| Cases read from judgment and order PDFs | **{HC_DB}** |
+| Cases read from judgment and order PDFs | **2,30,000+** |
 | Courts | **All 25 High Courts** |
-| Advocates named as counsel | **{HC_ADV}** |
+| Advocates named as counsel | **90,000+** |
 | Registry cases (e-Courts case details) | **7,96,960** (Allahabad, Bombay, Madhya Pradesh) |
 
 </div>
