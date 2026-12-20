@@ -136,6 +136,20 @@ jobs:
           test "$size" -lt 950 || { echo "site too large for GitHub Pages"; exit 1; }
       - uses: actions/upload-pages-artifact@v3
         with: { path: web/out }
+      # Second copy on AWS (S3 + CloudFront, kohra account). Optional: runs only when the repository variables are set,
+      # signs in with a short-lived role (no stored key), and never blocks the GitHub Pages deploy.
+      - name: Sign in to AWS
+        if: vars.AWS_ROLE_ARN != '' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        id: aws
+        uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "${{ vars.AWS_ROLE_ARN }}", aws-region: ap-south-1 }
+      - name: Upload site to AWS
+        if: steps.aws.outcome == 'success'
+        continue-on-error: true
+        run: |
+          pip install -q boto3
+          python pipeline/s3_sync.py web/out --bucket "${{ vars.AWS_BUCKET }}" --prefix courtcard --cloudfront "${{ vars.AWS_CLOUDFRONT_ID }}"
       - name: Save parsed data and last good summary
         if: github.ref == 'refs/heads/main'
         run: |
