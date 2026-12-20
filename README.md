@@ -72,7 +72,7 @@ to the judgment it came from.
   <tr>
     <td width="50%" valign="top">
       <h4>Advocate profiles</h4>
-      Appearances, outcomes by side, subject area, jurisdiction and role; year-by-year activity; frequent
+      Every Supreme Court appearance since 1950: outcomes by side, subject area, jurisdiction and role; year-by-year activity; frequent
       opposing and co-counsel; and a filterable list of every judgment, each linking to the official PDF.
     </td>
     <td width="50%" valign="top">
@@ -98,6 +98,16 @@ to the judgment it came from.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/compare.png" alt="Compare advocates" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/highcourts.png" alt="High Court advocates" />
+    </td>
+    <td width="50%" valign="top">
+      <h4>High Courts</h4>
+      Nearly eight lakh decided High Court cases with the advocate for each side, straight from the e-Courts
+      registry. Filter by court, search any advocate, and open a profile with outcomes by side and case type.
     </td>
   </tr>
 </table>

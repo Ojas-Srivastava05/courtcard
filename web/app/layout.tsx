@@ -21,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-screen flex flex-col">
         <div className="bg-accent text-white/85 text-xs">
           <div className="max-w-6xl mx-auto px-5 py-1.5 flex justify-between">
-            <span>Supreme Court of India · Reported judgments</span>
+            <span>Supreme Court of India 1950–today · High Courts</span>
             <span className="hidden sm:inline">An independent public-record database</span>
           </div>
         </div>
