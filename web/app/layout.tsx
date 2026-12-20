@@ -15,7 +15,7 @@ const NAV: [string, string][] = [
 ];
 
 export const metadata: Metadata = {
-  title: { default: "Courtcard: Supreme Court of India Advocate Records", template: "%s | Courtcard" },
+  title: { default: "Courtcard: Advocate records from the Supreme Court and High Courts of India", template: "%s | Courtcard" },
   description:
     "A public record of advocate appearances and case outcomes in reported judgments of the Supreme Court of India since 1950 and in the High Courts, with outcomes measured against a side-adjusted baseline.",
   metadataBase: new URL("https://ojas-srivastava05.github.io/courtcard/"),
