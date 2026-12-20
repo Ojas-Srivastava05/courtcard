@@ -374,7 +374,7 @@ def build(min_apps):
             "wae": rec["wae"], "wae_shrunk": rec["wae_shrunk"], "win": rec["win"], "ci": rec["ci"],
             "senior": "Senior Advocate" in tags, "govt": "Mostly for government" in tags,
             "partial_name": "Name may be incomplete" in tags,
-            "photo": (person or {}).get("photo", {}) and person["photo"]["src"],
+            "photo": photo_of.get(k),
             "areas": {a: {"n": v["dec"], "wae_shrunk": v["wae_shrunk"], "w": v["w"], "l": v["l"], "p": v["p"]} for a, v in by_area.items() if v["dec"] >= MIN_AREA_RANKED},
             "last": profile["last_year"], "first": profile["first_year"],
             "arg": {"apps": rec_argued["apps"], "n": rec_argued["dec"], "w": rec_argued["w"], "l": rec_argued["l"], "p": rec_argued["p"], "wae_shrunk": rec_argued["wae_shrunk"]},
