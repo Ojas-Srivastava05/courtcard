@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { rpc, HC_OUTCOME, fetchOrderPdf, type HcCase } from "@/lib/db";
 import { fmtDate } from "@/lib/fmt";
 import Avatar from "@/components/Avatar";
-import { courtShort } from "@/components/HcDb";
+import { courtShort } from "@/lib/fmt";
+import Term from "@/components/Term";
+import { T } from "@/lib/i18n";
 
 export default function HcCaseView() {
   const cnr = (useSearchParams().get("cnr") ?? "").toUpperCase();
@@ -15,8 +17,24 @@ export default function HcCaseView() {
     rpc<HcCase>("hc_case", { p_cnr: cnr }).then((d) => { setC(d); if (d) document.title = `${d.case.title || cnr} | Courtcard`; }).catch(() => setC("error"));
   }, [cnr]);
   if (c === undefined) return <div className="max-w-5xl mx-auto px-5 py-16 text-muted">Loading…</div>;
-  if (c === "error") return <div className="max-w-5xl mx-auto px-5 py-16"><h1 className="serif text-3xl font-semibold">The case database is not reachable right now</h1></div>;
-  if (!c) return <div className="max-w-5xl mx-auto px-5 py-16"><h1 className="serif text-3xl font-semibold">Case not found</h1><Link className="link" href="/high-courts/">High Courts</Link></div>;
+  if (c === "error") return <div className="max-w-5xl mx-auto px-5 py-16"><h1 className="serif text-3xl font-semibold">The case database did not answer</h1><p className="text-ink-2 mt-3">It is a free service and is sometimes busy. Reload the page in a minute.</p></div>;
+  if (!c) return (
+    <div className="max-w-5xl mx-auto px-5 py-16">
+      <h1 className="serif text-3xl font-semibold">We have no case with this CNR</h1>
+      <p className="text-ink-2 mt-3 max-w-[60ch]">Check the 16 characters of the CNR, or look the case up by its case number. Our records come from orders published in the open dataset, so a recent or district court case may not be here yet.</p>
+      <Link className="btn btn-primary mt-5" href="/track/">Track a case</Link>
+    </div>
+  );
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-5 py-9">
+      <nav className="text-xs text-muted mb-6"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/high-courts/" className="hover:text-ink">High Courts</Link> / {c.case.cnr}</nav>
+      <CaseBody c={c} />
+    </div>
+  );
+}
+
+/** Everything about one High Court case: title, plain summary, latest order PDF, counsel. Used here and on /track/. */
+export function CaseBody({ c, actions, titleTag: H = "h1" }: { c: NonNullable<HcCase>; actions?: React.ReactNode; titleTag?: "h1" | "h2" }) {
   const k = c.case;
   const col = (side: string, title: string) => {
     const rows = c.counsel.filter((x) => x.side === side);
@@ -39,12 +57,11 @@ export default function HcCaseView() {
     );
   };
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-5 py-9">
-      <nav className="text-xs text-muted mb-6"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/high-courts/" className="hover:text-ink">High Courts</Link> / {k.cnr}</nav>
+    <div>
       <div className="eyebrow">High Court of {courtShort(c.court.name)}</div>
-      <h1 className="serif text-2xl sm:text-3xl md:text-4xl font-semibold mt-1 break-words">{k.title || k.cnr}</h1>
+      <H className="serif text-2xl sm:text-3xl md:text-4xl font-semibold mt-1 break-words">{k.title || k.cnr}</H>
       <div className="flex flex-wrap gap-2 mt-4">
-        <span className="badge">CNR {k.cnr}</span>
+        <span className="badge"><Term k="cnr" /> {k.cnr}</span>
         {k.disposal && <span className="badge badge-accent">{k.disposal}</span>}
         {k.outcome && HC_OUTCOME[k.outcome] !== k.disposal && <span className="badge">{HC_OUTCOME[k.outcome]}</span>}
         <span className="badge">{k.orders} order{k.orders === 1 ? "" : "s"} seen</span>
@@ -53,6 +70,8 @@ export default function HcCaseView() {
         {k.first_order && k.decided && k.first_order !== k.decided ? <>Orders from {fmtDate(k.first_order)} to {fmtDate(k.decided)}</> : k.decided ? <>Order of {fmtDate(k.decided)}</> : null}
         {k.judge && <> · Bench: {k.judge}</>}
       </p>
+      {actions}
+      <PlainSummary c={c} />
       {c.pdf && <OrderPdf pdf={c.pdf} cnr={k.cnr} date={k.decided} />}
       <h2 className="serif text-2xl font-semibold mt-10 mb-4">Counsel</h2>
       <div className="grid md:grid-cols-2 gap-5">
@@ -66,6 +85,40 @@ export default function HcCaseView() {
         <a className="link" href="https://github.com/Ojas-Srivastava05/courtcard/issues/new?template=correction.yml" target="_blank" rel="noopener noreferrer">File a correction</a>.
       </p>
     </div>
+  );
+}
+
+/** What the record says, in plain words. */
+function PlainSummary({ c }: { c: NonNullable<HcCase> }) {
+  const k = c.case;
+  const when = k.decided ? fmtDate(k.decided) : null;
+  const outcome = k.outcome === "p"
+    ? <T en={<>The latest order we hold records the case as <Term k="allowed">allowed</Term>: the side that filed it got what it asked for, at least in part of that order.</>} hi={<>हमारे पास मौजूद नवीनतम आदेश में केस <Term k="allowed">स्वीकार</Term> दर्ज है: दायर करने वाले पक्ष को कम से कम आंशिक रूप से वह मिला जो उसने माँगा था।</>} />
+    : k.outcome === "r"
+    ? <T en={<>The latest order we hold records the case as <Term k="dismissed">dismissed</Term>: the side that filed it did not get what it asked for.</>} hi={<>हमारे पास मौजूद नवीनतम आदेश में केस <Term k="dismissed">ख़ारिज</Term> दर्ज है: दायर करने वाले पक्ष को वह नहीं मिला जो उसने माँगा था।</>} />
+    : k.outcome === "h"
+    ? <T en="The latest order we hold records the case as partly allowed: the side that filed it got some of what it asked for." hi="हमारे पास मौजूद नवीनतम आदेश में केस आंशिक रूप से स्वीकार दर्ज है: दायर करने वाले पक्ष को माँगी गई चीज़ों में से कुछ मिला।" />
+    : k.disposal
+    ? <T en={<>The latest order we hold says &ldquo;{k.disposal}&rdquo;. That is not a clear win or loss for either side; read the order for what the court directed.</>} hi={<>हमारे पास मौजूद नवीनतम आदेश में &ldquo;{k.disposal}&rdquo; लिखा है। यह किसी पक्ष की स्पष्ट जीत या हार नहीं है; अदालत ने क्या निर्देश दिया, यह आदेश में पढ़ें।</>} />
+    : <T en="The latest order we hold does not record a final result. The case may still be pending, or the order may be an interim one (notice issued, adjourned, interim relief)." hi="हमारे पास मौजूद नवीनतम आदेश में कोई अंतिम परिणाम दर्ज नहीं है। केस अभी लंबित हो सकता है, या आदेश अंतरिम हो सकता है (नोटिस, स्थगन, अंतरिम राहत)।" />;
+  return (
+    <section className="mt-6 bg-[var(--accent-wash)] border border-[color-mix(in_srgb,var(--accent)_20%,transparent)] rounded-[3px] px-4 sm:px-5 py-4">
+      <h2 className="font-semibold text-accent-2"><T en="In plain words" hi="आसान शब्दों में" /></h2>
+      <ul className="mt-2 space-y-1.5 text-[15px] text-ink leading-relaxed list-disc pl-5">
+        <li>
+          <T en={<>We have {k.orders} <Term k="order">order{k.orders === 1 ? "" : "s"}</Term> of this case{when ? <>, the latest dated {when}</> : null}.</>}
+             hi={<>इस केस के हमारे पास {k.orders} <Term k="order">आदेश</Term> हैं{when ? <>, नवीनतम {when} का</> : null}।</>} />
+        </li>
+        <li>{outcome}</li>
+        <li>
+          <T en={<>{c.counsel.length} advocate{c.counsel.length === 1 ? " is" : "s are"} named in the orders.</>} hi={<>आदेशों में {c.counsel.length} वकील दर्ज हैं।</>} />
+        </li>
+        <li className="text-ink-2">
+          <T en={<>Next hearing dates and today&rsquo;s status are not shown here. Check them on <a className="link" href="https://hcservices.ecourts.gov.in/" target="_blank" rel="noopener noreferrer">eCourts High Court services</a> with the CNR.</>}
+             hi={<>अगली सुनवाई की तारीख़ और आज की स्थिति यहाँ नहीं दिखती। इन्हें CNR से <a className="link" href="https://hcservices.ecourts.gov.in/" target="_blank" rel="noopener noreferrer">eCourts हाई कोर्ट सेवा</a> पर देखें।</>} />
+        </li>
+      </ul>
+    </section>
   );
 }
 

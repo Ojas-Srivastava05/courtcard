@@ -4,6 +4,13 @@
 const URL = "https://plsygxqcnedjjcirflkv.supabase.co/rest/v1";
 const KEY = "sb_publishable_lOeJBX03q9aY6_VMNQc-vg_p6nQOXxR";
 
+/** Plain table read (row-level security allows SELECT): `rest("hc_cases?select=cnr&court=eq.10_8")`. */
+export async function rest<T>(query: string): Promise<T> {
+  const r = await fetch(`${URL}/${query}`, { headers: { apikey: KEY } });
+  if (!r.ok) throw new Error(`${query.split("?")[0]}: ${r.status}`);
+  return r.json();
+}
+
 export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const r = await fetch(`${URL}/rpc/${fn}`, {
     method: "POST",
