@@ -49,8 +49,16 @@ def list_keys(prefix):
 
 
 def db():
+    """Short-lived connection through the transaction-mode pooler (port 6543), retried: many loaders run at once."""
     import psycopg
-    return psycopg.connect(os.environ["SUPABASE_DB_URL"], autocommit=True, prepare_threshold=None)
+    url = os.environ["SUPABASE_DB_URL"].replace(":5432/", ":6543/")
+    for i in range(8):
+        try:
+            return psycopg.connect(url, autocommit=True, prepare_threshold=None, connect_timeout=20)
+        except psycopg.OperationalError:
+            if i == 7:
+                raise
+            time.sleep(10 * (i + 1))
 
 
 def db_mb(con):
@@ -123,13 +131,14 @@ def meta_for(year, court, bench):
     return m, (df["court"].iloc[0] if len(df) else "")
 
 
-def load_archive(con, arc, etag, workers):
+def load_archive(arc, etag, workers):
     y, court, bench = re.match(r"year=(\d+)/court=([^/]+)/bench=([^/]+)/", arc).groups()
     meta, court_name = meta_for(y, court, bench)
     court_name = court_name or f"High Court {court}"
-    con.execute("insert into hc_courts(code, name, slug) values (%s,%s,%s) on conflict (code) do nothing",
+    with db() as con:
+      con.execute("insert into hc_courts(code, name, slug) values (%s,%s,%s) on conflict (code) do nothing",
                 (court, court_name, court_slug(court_name)))
-    cslug = con.execute("select slug from hc_courts where code=%s", (court,)).fetchone()[0]
+      cslug = con.execute("select slug from hc_courts where code=%s", (court,)).fetchone()[0]
 
     cases = {}
     files = with_counsel = 0
@@ -186,10 +195,11 @@ def load_archive(con, arc, etag, workers):
             except Exception:
                 merge(pending[f], [])
     t1 = time.time()
-    write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]})
-    con.execute("insert into hc_progress(archive, etag, files, with_counsel) values (%s,%s,%s,%s) "
+    with db() as con:
+      write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]})
+      con.execute("insert into hc_progress(archive, etag, files, with_counsel) values (%s,%s,%s,%s) "
                 "on conflict (archive) do update set etag=excluded.etag, files=excluded.files, with_counsel=excluded.with_counsel, loaded_at=now()",
-                (arc, f"{etag}:{HC_PARSER_VERSION}", files, with_counsel))
+                  (arc, f"{etag}:{HC_PARSER_VERSION}", files, with_counsel))
     print(f"  {arc}: {files} PDFs, {with_counsel} with counsel, {len(cases)} cases; parse {t1-t0:.0f}s, write {time.time()-t1:.0f}s", file=sys.stderr)
 
 
@@ -246,7 +256,6 @@ def write_cases(con, court, cslug, bench, cases):
 
 
 def load(a):
-    con = db()
     etags = {}
     for arc in a.archives:
         if arc not in etags:
@@ -254,15 +263,15 @@ def load(a):
             for key, etag, _ in list_keys(f"data/tar/{prefix}"):
                 etags[key[len("data/tar/"):]] = etag
     for arc in a.archives:
-        mb = db_mb(con)
+        with db() as con:
+            mb = db_mb(con)
         if mb >= BUDGET_MB:
             print(f"database at {mb:.0f} MB (budget {BUDGET_MB}); stopping", file=sys.stderr)
             break
         try:
-            load_archive(con, arc, etags.get(arc, "?"), a.workers)
+            load_archive(arc, etags.get(arc, "?"), a.workers)
         except Exception as e:     # one bad archive must not stop the night's work
             print(f"::warning::{arc}: {e}", file=sys.stderr)
-            con = db()
 
 
 def refresh(_a):
