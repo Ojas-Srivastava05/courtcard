@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import hc from "@/data/hc_summary.json";
 import HighCourts from "@/components/HighCourts";
 
-export const metadata: Metadata = { title: "High Courts | Courtcard", description: "Advocate appearances and outcomes in Indian High Courts, from the e-Courts registry." };
+export const metadata: Metadata = { title: "High Courts", description: "Advocate appearances and outcomes in Indian High Courts, from the e-Courts registry." };
 
 export default function Page() {
   const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -11,13 +11,13 @@ export default function Page() {
       <div className="eyebrow">High Courts</div>
       <h1 className="serif text-4xl font-semibold mt-1">High Court advocates</h1>
       <p className="text-ink-2 mt-3 max-w-3xl">
-        {fmt(hc.cases)} decided cases from the e-Courts registry of {Object.keys(hc.courts).length} High Courts, with the advocate for each side as
+        {fmt(hc.cases)} decided cases from the e-Courts registry of {Object.values(hc.courts).filter((c) => c.advocates > 0).length} High Courts, with the advocate for each side as
         entered by the court. {fmt(hc.profiles)} advocates with at least {hc.min_profile} appearances have a profile. Courts are added automatically as
         the open dataset publishes them. Most registry disposals (&ldquo;disposed of&rdquo;, withdrawn, transferred) do not say who prevailed and are
         not scored; only allowed, dismissed and partly allowed matters count towards success rates.
       </p>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 my-8">
-        {Object.entries(hc.courts).map(([k, c]) => (
+        {Object.entries(hc.courts).filter(([, c]) => c.advocates > 0).map(([k, c]) => (
           <div key={k} className="card px-5 py-4">
             <div className="eyebrow">{c.name}</div>
             <div className="serif num text-2xl font-semibold mt-1">{fmt(c.cases)}</div>

@@ -60,6 +60,8 @@ def apply_corrections(cases):
         c["counsel"] = out
 
 
+MAX_SPAN = 50   # longer than any real career at the Supreme Court bar
+MIN_SPLIT_GAP = 8
 ERA_GAP = 12   # years with no appearance after which the same name is treated as a different person
 
 
@@ -74,6 +76,21 @@ def split_eras(adv, names_seen):
                 parts.append(cur); cur = []
             cur.append(a)
         parts.append(cur)
+        # A career of more than MAX_SPAN years under one name is almost always two people: split at the
+        # longest quiet spell (if there is a real one) until every part is plausible.
+        changed = True
+        while changed:
+            changed = False
+            for idx, part in enumerate(parts):
+                span = part[-1]["case"]["year"] - part[0]["case"]["year"]
+                if span <= MAX_SPAN:
+                    continue
+                gaps = [(part[i + 1]["case"]["year"] - part[i]["case"]["year"], i) for i in range(len(part) - 1)]
+                g, at = max(gaps)
+                if g >= MIN_SPLIT_GAP:
+                    parts[idx:idx + 1] = [part[:at + 1], part[at + 1:]]
+                    changed = True
+                    break
         if len(parts) == 1:
             continue
         for n, part in enumerate(parts):

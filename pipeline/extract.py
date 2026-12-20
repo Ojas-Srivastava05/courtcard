@@ -8,7 +8,7 @@ Handles two layouts:
 import re
 
 # Bump when extraction logic changes: CI then re-parses every year from source.
-PARSER_VERSION = "2026.12.20-2"
+PARSER_VERSION = "2026.12.20-3"
 
 END_RE = re.compile(
     r"Judgment\s*/\s*Order\s+of\s+the\s+Supreme\s+Court"
@@ -201,6 +201,11 @@ def _names_chunk(seg):
         p = AOR_RE.sub("", p) if aor else p
         p = re.sub(r"(?<=[a-z])/(?=[a-z])", "l", p)   # OCR reads "l" as "/" ("La/it Kumar")
         p = TITLE_RE.sub("", p.strip(" .()-"))
+        p = re.sub(r"\s+\.", ".", p)                      # "M . C." -> "M. C."
+        p = re.sub(r"\.{2,}", ".", p)                      # "M.. C." -> "M. C."
+        p = re.sub(r"(?<=[a-z])\.(?=[a-z])", "", p)        # "Setal.vad" -> "Setalvad"
+        p = re.sub(r"\b([A-Z])\.(?=[A-Z][a-z])", r"\1. ", p)  # "M.Setalvad" -> "M. Setalvad"
+        p = re.sub(r"\s{2,}", " ", p).strip()
         p = re.sub(r"\s+", " ", p).strip(" .()-")
         is_name = (
             4 <= len(p) <= 38

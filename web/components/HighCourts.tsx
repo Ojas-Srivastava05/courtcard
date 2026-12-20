@@ -26,7 +26,7 @@ export default function HighCourts({ courts, minRanked }: { courts: Record<strin
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-4">
-        {[["all", "All courts"], ...Object.entries(courts).map(([k, c]) => [k, c.name])].map(([k, label]) => (
+        {[["all", "All courts"], ...Object.entries(courts).filter(([, c]) => c.advocates > 0).map(([k, c]) => [k, c.name])].map(([k, label]) => (
           <button key={k} onClick={() => setCourt(k)} className={`badge ${court === k ? "badge-accent" : ""} cursor-pointer`}>{label}</button>
         ))}
       </div>
