@@ -1,0 +1,114 @@
+import type { Metadata } from "next";
+import { getSummary } from "@/lib/data";
+import { OUTCOME_LABEL, pct } from "@/lib/fmt";
+
+export const metadata: Metadata = { title: "Methodology" };
+
+export default function Methodology() {
+  const s = getSummary();
+  const base = Object.entries(s.baselines).sort();
+  return (
+    <article className="max-w-3xl mx-auto px-5 pt-12 text-[15px] leading-relaxed">
+      <div className="eyebrow text-accent">How the numbers are made</div>
+      <h1 className="serif text-4xl font-semibold mt-2 mb-6">Methodology</h1>
+
+      <H>1. Source</H>
+      <p>
+        {s.judgments.toLocaleString("en-IN")} reported judgments of the Supreme Court of India from {s.years[0]} to {s.years[1]}, taken from the
+        public &ldquo;Indian Supreme Court Judgments&rdquo; dataset on the AWS Open Data Registry (CC-BY-4.0), which mirrors the Court&rsquo;s
+        eCourts judgment portal. Counsel were found in {s.with_counsel.toLocaleString("en-IN")} of them ({pct(s.with_counsel / s.judgments)}).
+      </p>
+      <Note>
+        Reported judgments are a small slice of the Court&rsquo;s work. The Court disposes of tens of thousands of matters a year, mostly by short
+        orders (for example, special leave petitions dismissed at admission). Those orders are not yet included, so these records over-represent
+        cases the Court chose to hear in full.
+      </Note>
+
+      <H>2. Appearances and roles</H>
+      <p>
+        Each judgment in the Supreme Court Reports lists counsel for each party (&ldquo;Appearances for Parties&rdquo; in newer reports; a
+        counsel paragraph before the judgment in older ones). A parser splits that list by side (&ldquo;for the Appellant&rdquo;, &ldquo;for
+        the Respondent&rdquo;), reads designations (Sr. Adv., AOR, Solicitor General, ASG, AAG) and assigns each advocate a role:
+      </p>
+      <ul className="list-disc pl-5 my-3 space-y-1">
+        <li><b>Law officer</b>: listed as SG, ASG, AG or AAG.</li>
+        <li><b>Senior</b>: listed as a Senior Advocate in that judgment.</li>
+        <li><b>Lead</b>: the first name listed for a side when no senior is listed before them.</li>
+        <li><b>On brief</b>: everyone else listed for that side.</li>
+      </ul>
+      <p>
+        Where a report says only &ldquo;for the appearing parties&rdquo;, the side is unknown: the appearance is counted, but is not scored as favourable or
+        unfavourable. Of {Object.values(s.sides).reduce((a, b) => a + b, 0).toLocaleString("en-IN")} appearances,{" "}
+        {(s.sides.unk ?? 0).toLocaleString("en-IN")} have no stated side.
+      </p>
+      <p className="mt-3">
+        <b>Arguing counsel.</b> The body of a judgment usually records who made submissions (&ldquo;Mr. X, learned Senior Counsel for the
+        appellants, submitted…&rdquo;). An appearance is marked <b>Argued</b> when the advocate&rsquo;s name appears in the judgment text after
+        the list of appearances ({s.argued.toLocaleString("en-IN")} appearances). Where the list gave no side, the side is taken from the
+        nearby phrase (&ldquo;counsel for the respondent&rdquo;) for {s.sides_inferred.toLocaleString("en-IN")} appearances. Checked against
+        appearances whose side is printed, this inference was right about 90% of the time; such sides are labelled &ldquo;inferred from
+        text&rdquo;. Rankings can be limited to argued judgments, which removes most of the shared-credit effect described below.
+      </p>
+
+      <H>3. Outcome for each party</H>
+      <p>
+        The outcome comes from the Court registry&rsquo;s disposal field (for example &ldquo;Appeal(s) allowed&rdquo;, &ldquo;Dismissed&rdquo;).
+        Where it is missing or vague (&ldquo;Disposed off&rdquo;), the headnote (&ldquo;Allowing the appeal…&rdquo;) and then the operative
+        paragraph are checked. Allowed = favourable to the appellant/petitioner side; dismissed = favourable to the respondent side; partly allowed =
+        half each. Remands, directions, references and unclear results count as appearances only.
+      </p>
+      <table className="data my-4">
+        <thead><tr><th>Outcome</th><th className="r">Judgments</th></tr></thead>
+        <tbody>{Object.entries(s.outcomes).map(([k, v]) => <tr key={k}><td>{OUTCOME_LABEL[k] ?? k}</td><td className="r num">{v}</td></tr>)}</tbody>
+      </table>
+
+      <H>4. Baseline</H>
+      <p>
+        An unadjusted success rate largely reflects the side an advocate represents. Across these judgments the appellant/petitioner side obtained a favourable outcome in {pct(s.side_mean.pet)} of
+        scored judgments. Each outcome is therefore compared with the favourable rate usually obtained <b>by the same side in the same jurisdiction</b>, counted once
+        per judgment (not once per lawyer), and smoothed toward the overall side average with 20 notional judgments:
+      </p>
+      <table className="data my-4">
+        <thead><tr><th>Side</th><th>Jurisdiction</th><th className="r">Baseline favourable rate</th><th className="r">Judgments</th></tr></thead>
+        <tbody>
+          {base.map(([k, [p, n]]) => {
+            const [side, j] = k.split("|");
+            return <tr key={k}><td style={{ color: side === "pet" ? "var(--appellant)" : "var(--respondent)" }}>{side === "pet" ? "Appellant / petitioner" : "Respondent"}</td><td>{j}</td><td className="r num">{pct(p, 1)}</td><td className="r num text-muted">{n}</td></tr>;
+          })}
+        </tbody>
+      </table>
+
+      <H>5. Relative to baseline</H>
+      <p>
+        <code className="text-accent">Δ baseline = (favourable + ½·partly favourable − Σ baseline) ÷ (scored outcomes + {s.shrink_k})</code>
+      </p>
+      <p className="mt-2">
+        The {s.shrink_k} notional outcomes are set at the baseline, so a record of three favourable outcomes cannot outrank a record of eighty. Rankings require
+        at least {s.min_ranked} scored outcomes ({s.min_area_ranked} within one subject area). The 90% range on each profile is a Wilson interval on
+        the unadjusted success rate.
+      </p>
+
+      <H>6. Known limits</H>
+      <ul className="list-disc pl-5 space-y-2">
+        <li><b>Shared credit.</b> Every advocate listed for a side receives the result. A junior on the brief and the senior who argued share it. Profiles separate argued from listed-only appearances, and rankings can be limited to argued judgments.</li>
+        <li><b>Name matching.</b> Names are matched on their letters (&ldquo;K.M. Nataraj&rdquo; = &ldquo;K M Nataraj&rdquo;). Different people with the same name are merged (flagged &ldquo;Common name&rdquo; where likely); spelling and OCR variants can split one person into two.</li>
+        <li><b>Older reports</b> are scanned and OCR&rsquo;d, so some names are misread or missed.</li>
+        <li><b>Subject areas</b> come from keywords in the headnote and are approximate.</li>
+        <li><b>Case selection.</b> Senior and government counsel do not choose cases at random. Hard briefs lose more often; no statistic here controls for case difficulty.</li>
+        <li><b>Not a measure of competence.</b> Outcomes depend on facts, law, the bench and the client far more than on counsel. Treat these numbers as a record, not a rating.</li>
+      </ul>
+
+      <H>7. Reproducibility</H>
+      <p>
+        The full pipeline (download, extraction, statistics) is open source in this project&rsquo;s repository. Data last built {s.generated}.
+      </p>
+    </article>
+  );
+}
+
+function H({ children }: { children: React.ReactNode }) {
+  return <h2 className="serif text-2xl font-semibold mt-10 mb-3">{children}</h2>;
+}
+function Note({ children }: { children: React.ReactNode }) {
+  return <div className="card p-4 my-4 text-sm text-muted border-l-2" style={{ borderLeftColor: "var(--mid)" }}>{children}</div>;
+}
