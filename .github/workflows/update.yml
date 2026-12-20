@@ -77,46 +77,8 @@ jobs:
           path: data/parsed/sc/
           retention-days: 3
 
-  # High Court judgments and orders -> Supabase (Postgres). Newest years first, a slice per night,
-  # until the database reaches its size budget. Not run for code pushes.
-  hc-plan:
-    if: github.event_name != 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      jobs: ${{ steps.p.outputs.hc_jobs }}
-      any: ${{ steps.p.outputs.hc_any }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -r pipeline/requirements.txt
-      - id: p
-        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
-        run: python pipeline/hc_load.py plan --years $(seq $(date +%Y) -1 2010) --max-gb 150 --jobs 12
-
-  hc-load:
-    needs: hc-plan
-    if: needs.hc-plan.outputs.any == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      max-parallel: 12
-      matrix:
-        archives: ${{ fromJson(needs.hc-plan.outputs.jobs) }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -r pipeline/requirements.txt
-      - name: Load High Court archives
-        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
-        run: python pipeline/hc_load.py load ${{ matrix.archives }}
-
   build:
-    needs: [plan, parse, hc-load]
+    needs: [plan, parse]
     # Build even if some years failed to parse: their previous parse (if any) is kept.
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
@@ -201,7 +163,7 @@ jobs:
           done
 
   report-failure:
-    needs: [plan, parse, hc-plan, hc-load, build, deploy]
+    needs: [plan, parse, build, deploy]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:

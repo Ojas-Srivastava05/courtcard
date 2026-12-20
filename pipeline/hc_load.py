@@ -152,6 +152,7 @@ def load_archive(arc, etag, workers):
     resp = http(f"{BUCKET}/data/tar/{arc}")
 
     judge_keys = set()
+    locs = {}
 
     def merge(name, res):
         nonlocal with_counsel
@@ -163,12 +164,13 @@ def load_archive(arc, etag, workers):
         d = str(getattr(r, "decision_date", "") or "")[:10] or (stem.rsplit("_", 1)[-1] if re.search(r"\d{4}-\d\d-\d\d$", stem) else "")
         if not re.match(r"\d{4}-\d\d-\d\d$", d):
             d = None
-        c = cases.setdefault(cnr, {"decided": None, "first": None, "orders": 0, "title": "", "judge": "", "disposal": "", "counsel": {}})
+        c = cases.setdefault(cnr, {"decided": None, "first": None, "orders": 0, "title": "", "judge": "", "disposal": "", "counsel": {}, "pdf": None})
         c["orders"] += 1
         if d and (c["first"] is None or d < c["first"]):
             c["first"] = d
         if d is None or c["decided"] is None or d >= c["decided"]:
             c["decided"] = d or c["decided"]
+            c["pdf"] = locs.get(name)          # byte range of the latest order inside the archive
             for k, v in (("title", getattr(r, "title", "")), ("judge", getattr(r, "judge", "")), ("disposal", getattr(r, "disposal_nature", ""))):
                 if v:
                     c[k] = str(v)
@@ -192,6 +194,7 @@ def load_archive(arc, etag, workers):
                     continue
                 blob = tar.extractfile(m).read()
                 files += 1
+                locs[os.path.basename(m.name)] = (m.offset_data, m.size)
                 pending[ex.submit(_pdf_counsel, blob)] = os.path.basename(m.name)
                 if len(pending) >= workers * 8:
                     done, _ = cf.wait(pending, return_when=cf.FIRST_COMPLETED)
@@ -211,8 +214,10 @@ def load_archive(arc, etag, workers):
       if db_mb(con) >= BUDGET_MB:
           print(f"  {arc}: database at budget, not written", file=sys.stderr)
           return
-      reload = con.execute("select 1 from hc_progress where archive = %s", (arc,)).fetchone() is not None
-      write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]}, reload)
+      reload = con.execute("select 1 from hc_progress where archive = %s and files > 0", (arc,)).fetchone() is not None
+      arc_id = con.execute("insert into hc_progress(archive, etag, files, with_counsel) values (%s, 'pending', 0, 0) "
+                           "on conflict (archive) do update set archive = excluded.archive returning id", (arc,)).fetchone()[0]
+      write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]}, reload, arc_id)
       if judge_keys:
           with con.cursor() as cur:
               cur.executemany("insert into hc_judges(court, k) values (%s,%s) on conflict do nothing", [(court, k) for k in judge_keys])
@@ -222,7 +227,7 @@ def load_archive(arc, etag, workers):
     print(f"  {arc}: {files} PDFs, {with_counsel} with counsel, {len(cases)} cases; parse {t1-t0:.0f}s, write {time.time()-t1:.0f}s", file=sys.stderr)
 
 
-def write_cases(con, court, cslug, bench, cases, reload=False):
+def write_cases(con, court, cslug, bench, cases, reload=False, arc_id=None):
     if not cases:
         return
     # advocates
@@ -243,7 +248,7 @@ def write_cases(con, court, cslug, bench, cases, reload=False):
         cnrs = list(cases)
         old = {}
         for i in range(0, len(cnrs), 5000):
-            for r in cur.execute("select cnr, decided, first_order, orders, title, judge, disposal, adv_ids, sides from hc_cases where cnr = any(%s)", (cnrs[i:i+5000],)):
+            for r in cur.execute("select cnr, decided, first_order, orders, title, judge, disposal, adv_ids, sides, pdf_arc, pdf_off, pdf_len from hc_cases where cnr = any(%s)", (cnrs[i:i+5000],)):
                 old[r[0]] = r
         out = []
         for cnr, c in cases.items():
@@ -253,6 +258,7 @@ def write_cases(con, court, cslug, bench, cases, reload=False):
                     ids_sides[ids[key]] = side
             decided, first, orders = c["decided"], c["first"], c["orders"]
             title, judge, disp = c["title"], c["judge"], c["disposal"]
+            pdf = (arc_id, *c["pdf"]) if (arc_id and c.get("pdf")) else (None, None, None)
             o = old.get(cnr)
             if o:
                 for i, s in zip(o[7], o[8]):
@@ -261,17 +267,21 @@ def write_cases(con, court, cslug, bench, cases, reload=False):
                 od = o[1].isoformat() if o[1] else None
                 if od and (not decided or od > decided):
                     decided, title, judge, disp = od, o[4] or title, o[5] or judge, o[6] or disp
+                    pdf = (o[9], o[10], o[11])          # the newer order lives in another archive
+                elif pdf[0] is None:
+                    pdf = (o[9], o[10], o[11])
                 of = o[2].isoformat() if o[2] else None
                 first = min(x for x in (first, of) if x) if (first or of) else None
                 orders = min(32000, max(orders, o[3]) if reload else orders + o[3])   # a re-read archive must not count its orders twice
             out.append((cnr, court, bench, decided, first, orders, (title or "")[:160], (judge or "")[:100], (disp or "")[:60],
-                        OUT.get(hc_outcome(disp)), list(ids_sides), "".join(ids_sides.values())))
+                        OUT.get(hc_outcome(disp)), list(ids_sides), "".join(ids_sides.values()), *pdf))
         for i in range(0, len(out), 2000):
             cur.executemany(
-                "insert into hc_cases(cnr, court, bench, decided, first_order, orders, title, judge, disposal, outcome, adv_ids, sides) "
-                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (cnr) do update set "
+                "insert into hc_cases(cnr, court, bench, decided, first_order, orders, title, judge, disposal, outcome, adv_ids, sides, pdf_arc, pdf_off, pdf_len) "
+                "values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (cnr) do update set "
                 "decided=excluded.decided, first_order=excluded.first_order, orders=excluded.orders, title=excluded.title, judge=excluded.judge, "
-                "disposal=excluded.disposal, outcome=excluded.outcome, adv_ids=excluded.adv_ids, sides=excluded.sides", out[i:i+2000])
+                "disposal=excluded.disposal, outcome=excluded.outcome, adv_ids=excluded.adv_ids, sides=excluded.sides, "
+                "pdf_arc=excluded.pdf_arc, pdf_off=excluded.pdf_off, pdf_len=excluded.pdf_len", out[i:i+2000])
 
 
 def load(a):
