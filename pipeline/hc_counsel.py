@@ -10,7 +10,7 @@ The parser reads only the header (before the body of the order) and returns
 """
 import re
 
-HC_PARSER_VERSION = "2026.12.20-1"
+HC_PARSER_VERSION = "2026.12.20-2"
 
 PET_W = r"petitioner|appellant|applicant|plaintiff|revisionist|complainant|accused|caveator|objector|claimant|decree[- ]holder|writ petitioner"
 RES_W = r"respondent|defendant|opposite\s*part(?:y|ies)|opp\.?\s*part(?:y|ies)|non[- ]applicant|state|union of india|caveatee|judgment[- ]debtor|o\.?p\.?|resp\.?|r[- ]?\d"
@@ -48,7 +48,17 @@ NOT_NAME_RE = re.compile(
     r"ps|po|maharashtra|karnataka|kerala|gujarat|rajasthan|tamil|nadu|bengal|assam|uttar|madhya|andhra|telangana|punjab|haryana|delhi|"
     r"jammu|kashmir|odisha|orissa|bihar|jharkhand|sikkim|tripura|manipur|meghalaya|goa|uttarakhand|chhattisgarh|mizoram|nagaland|arunachal|himachal|"
     r"hospital|school|college|institute|association|federation|union|cooperative|co-operative|panchayat|samiti|sangh|mandi|nigam|parishad|"
-    r"petition|appeal|application|case|writ|civil|criminal|misc|bail|revision|matter|hearing|list|listed|adjourned|counsel)\b", re.I)
+    r"petition|appeal|application|case|writ|civil|criminal|misc|bail|revision|matter|hearing|list|listed|adjourned|counsel|"
+    r"hon|ble|cm|appl|ia|crl|wp|rule|served|unserved|building|bhawan|bhavan|soudha|vidhana|secretariat|cross|main|govt|gov|sgi|asg|"
+    r"asstt|asst|dy|edu|elem|education|muncipal|admn|admin|dev|urban|rural|at|brief|holder|nc|cnr|khc|kahc|db|sb|"
+    r"january|february|march|april|may|june|july|august|september|october|november|december|"
+    r"hyderabad|bengaluru|bangalore|chennai|mumbai|kolkata|lucknow|bhopal|jaipur|patna|ranchi|raipur|shimla|nainital|guwahati|cuttack|"
+    r"amaravati|ernakulam|dharwad|kalaburagi|aurangabad|nagpur|indore|gwalior|jabalpur|jodhpur|bilaspur|imphal|agartala|shillong|gangtok|"
+    r"srinagar|chandigarh|ahmedabad|allahabad|prayagraj|madurai|kohima|itanagar|aizawl|panaji|dehradun|"
+    r"tax|income|revenue|forest|health|home|finance|labour|industries|transport|power|electricity|water|irrigation|police|"
+    r"housing|development|welfare|affairs|rep|repd|represented|its|by|vide|dated|sd|signed|digitally|reserved|pronounced|"
+    r"occ|occupation|business|agriculture|agriculturist|coolie|retired|service|student|housewife|location|high|aff|affidavit|filed|not|"
+    r"advocat|advoc|ate|adv)\b", re.I)
 
 
 def _header(text):
@@ -74,6 +84,7 @@ def _side_of(word):
 def _clean_name(raw):
     senior = bool(SENIOR_RE.search(raw))
     s = re.sub(r"\(\s*\d[\d/ ]*\)|\(\s*[A-Z]{1,3}/\d+/\d{2,4}\s*\)|\b[A-Z]/\d+/\d{4}\b", " ", raw)  # bar codes
+    s = re.sub(r"(?i)\badvocat\s*-?\s*e\b|\badvo\s*-?\s*cates?\b", " ", s)
     s = NOISE_RE.sub(" ", s)
     s = OFFICE_RE.sub(" ", s)
     s = TITLE_RE.sub(" ", s)
@@ -174,9 +185,14 @@ def parse_counsel(text):
             seg, seg_side, loose = [l], None, True
     flush()
     judges = set()
-    for l in lines:
-        for m in re.finditer(r"justice\s+([A-Za-z. ]{4,40})", l, re.I):
-            n, _ = _clean_name(m.group(1))
+    for i, l in enumerate(lines):
+        for m in re.finditer(r"justice\s*([A-Za-z. ]{0,40})", l, re.I):
+            cand = m.group(1) if len(m.group(1).strip()) >= 4 else (lines[i + 1] if i + 1 < len(lines) else "")
+            n, _ = _clean_name(cand)
+            if n:
+                judges.add(n.lower())
+        if re.search(r",\s*j\.?\s*$|\(\s*[A-Za-z. ]+,\s*j\.?\s*\)", l, re.I):     # "(AJAY BHANOT, J.)"
+            n, _ = _clean_name(re.sub(r",\s*j\.?.*$", "", l.strip("() "), flags=re.I))
             if n:
                 judges.add(n.lower())
     found = {k: v for k, v in found.items() if k[0].lower() not in judges}

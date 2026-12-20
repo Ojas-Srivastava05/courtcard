@@ -9,12 +9,19 @@ import Avatar from "@/components/Avatar";
 type Row = [string, string, string, number, number, number, number, number, number];
 type Court = { code: string; name: string; slug: string; cases: number; advocates: number; from: number | null; to: number | null };
 
+/** "High Court for State of Telangana" / "PATNA HIGH COURT" -> "Telangana" / "Patna" */
+export function courtShort(n: string) {
+  let s = n.trim().replace(/^(the\s+)?high\s+court\s+(of|for)\s+(the\s+)?(state\s+of\s+)?/i, "").replace(/\s+high\s+court\b.*$/i, "").split(" at ")[0].trim();
+  if (s === s.toUpperCase() || s === s.toLowerCase()) s = s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAnd\b/g, "and");
+  return s;
+}
+
 export default function HcDb({ courts }: { courts: Court[] }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [court, setCourt] = useState("all");
   const [q, setQ] = useState("");
   useEffect(() => { fetch(asset("/data/hcdb/index.json")).then((r) => (r.ok ? r.json() : [])).then(setRows).catch(() => setRows([])); }, []);
-  const name = Object.fromEntries(courts.map((c) => [c.code, c.name.replace(/^High Court (of|for) /i, "")]));
+  const name = Object.fromEntries(courts.map((c) => [c.code, courtShort(c.name)]));
   const shown = useMemo(() => {
     if (!rows) return [];
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);

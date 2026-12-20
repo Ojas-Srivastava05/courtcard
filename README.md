@@ -7,7 +7,7 @@
 ### A public record of advocates before the Supreme Court of India and the High Courts
 
 Appearances, roles and case outcomes for every advocate named in **43,600 Supreme Court judgments since 1950**<br />
-and **7,96,960 High Court cases**, each outcome measured against a fair baseline for the side represented.<br />
+and **{HC_TOTAL} High Court cases across all 25 High Courts**, each outcome measured against a fair baseline for the side represented.<br />
 <sub>Rebuilt automatically every night from the open court datasets. No one has to press a button.</sub>
 
 <br />
@@ -106,8 +106,9 @@ to the judgment it came from.
     </td>
     <td width="50%" valign="top">
       <h4>High Courts</h4>
-      Nearly eight lakh decided High Court cases with the advocate for each side, straight from the e-Courts
-      registry. Filter by court, search any advocate, and open a profile with outcomes by side and case type.
+      Every High Court: counsel are read from the judgments and orders themselves ({HC_DB} cases so far, newest
+      first, more every night), plus 7,96,960 registry cases. Search any advocate, open a profile with opponents and
+      co-counsel, or open a case by its CNR number.
     </td>
   </tr>
 </table>
@@ -132,9 +133,10 @@ to the judgment it came from.
 | Advocate profiles (2+ appearances) | **25,045** |
 | Period | **1950 – 2026** |
 | **High Courts** | |
-| Decided cases with advocates | **7,96,960** |
-| Courts | **Allahabad, Bombay, Madhya Pradesh** |
-| Advocate profiles (10+ appearances) | **12,535** |
+| Cases read from judgment and order PDFs | **{HC_DB}** |
+| Courts | **All 25 High Courts** |
+| Advocates named as counsel | **{HC_ADV}** |
+| Registry cases (e-Courts case details) | **7,96,960** (Allahabad, Bombay, Madhya Pradesh) |
 
 </div>
 
@@ -152,7 +154,10 @@ flowchart LR
     CRON(["Nightly GitHub Action"]) --> PL["plan.py<br/><sub>which years changed upstream?</sub>"]
     PL -->|parallel jobs| SC["sc_parse.py<br/><sub>PDF → text → counsel, side,<br/>outcome, area</sub>"]
     S3[("AWS Open Data<br/>SC 1950–today · HC e-Courts")] --> SC
-    S3 --> HC["hc.py<br/><sub>High Court advocates</sub>"]
+    S3 --> HC["hc.py<br/><sub>High Court registry</sub>"]
+    S3 -->|PDF archives, newest first| HL["hc_load.py<br/><sub>HC orders → counsel</sub>"]
+    HL --> DB[("Supabase Postgres<br/><sub>HC cases · advocates</sub>")]
+    DB --> G
     SC --> D[("branch: data<br/><sub>parsed years</sub>")]
     D --> B["build.py<br/><sub>baselines · profiles</sub>"]
     HC --> G
@@ -169,11 +174,14 @@ flowchart LR
    on the `data` branch). Only new or changed years are parsed again, so a normal night touches just the current
    year. Bumping `PARSER_VERSION` re-parses everything since 1950.
 2. **Parse in parallel.** Each changed year is downloaded, converted and parsed in its own job.
-3. **Build.** High Court files that changed upstream are fetched; every statistic is rebuilt; corrections from
+3. **High Court orders.** `hc_load.py plan` lists the PDF archives not yet loaded (newest years first) and parallel
+   jobs stream them, read counsel from the first two pages of each order, merge every order of a case by CNR and
+   write to Postgres, stopping at a size budget under the free plan's 500 MB.
+4. **Build.** High Court files that changed upstream are fetched; every statistic is rebuilt; corrections from
    `pipeline/corrections.json` are applied.
-4. **Guard.** Parser tests and `check.py` must pass: a build that loses more than 2% of judgments, or counsel
+5. **Guard.** Parser tests and `check.py` must pass: a build that loses more than 2% of judgments, or counsel
    coverage, is never published.
-5. **Deploy and verify.** The site goes to GitHub Pages and a smoke test fetches key pages. If anything fails, an
+6. **Deploy and verify.** The site goes to GitHub Pages and a smoke test fetches key pages. If anything fails, an
    issue is opened and the previous site stays live.
 
 **Extraction** handles every layout of the Supreme Court Reports from 1950 to today. The 1950s–90s reports print
@@ -194,8 +202,15 @@ years the record splits into one profile per era, labelled with its years. Commo
 file a [correction](https://github.com/Ojas-Srivastava05/courtcard/issues/new?template=correction.yml) that the next
 build applies.
 
-**The site** is a fully static Next.js export. The 800 busiest advocates get prebuilt pages; the long tail and
-High Court profiles render in the browser from JSON, and long case lists load on demand. No server, no database.
+**High Court orders.** Courts print appearances in three layouts, often mixed: role first (*"…Petitioners /
+Through: Mr. X, Advocate"*, *"PETITIONER: … BY ADV X"*), label first (*"For the Petitioner : Mr. X"*,
+*"Counsel for Petitioner :- X"*) and name first (*"Present: Mr. X, Advocate for the petitioners"*,
+*"MS X(3206) for the Appellant(s)"*). `hc_counsel.py` handles all three and drops judges, places, designations and
+prose; on a 1,000-order sample from all 25 courts it finds counsel in 83% of orders.
+
+**The site** is a static Next.js export on GitHub Pages. The 400 busiest Supreme Court advocates get prebuilt pages;
+the long tail renders in the browser from JSON. High Court profiles and cases are read live from Supabase with a
+publishable key that row-level security limits to reads; the advocate list is exported to static JSON nightly.
 
 <br />
 
@@ -248,6 +263,8 @@ courtcard/
 │   ├── sc_parse.py       one Supreme Court year → data/parsed/sc/<year>.jsonl.gz
 │   ├── extract.py        counsel, side, role, jurisdiction, subject area, outcome (1950–today layouts)
 │   ├── hc.py             High Court advocates from e-Courts case details
+│   ├── hc_counsel.py     counsel from High Court judgment and order PDFs (all layouts)
+│   ├── hc_load.py        stream HC PDF archives → Supabase, newest first, within a size budget
 │   ├── build.py          baselines, era disambiguation, profiles, opposing counsel → JSON
 │   ├── check.py          sanity gate: never publish a build that lost data
 │   ├── corrections.json  manual merges and exclusions, applied on every build
@@ -290,8 +307,10 @@ Courtcard publishes facts about professionals by name, so it holds itself to a f
 - [x] Arguing-counsel detection and side recovery from the judgment body
 - [x] Profiles, rankings, comparison, opposing and co-counsel networks
 - [x] **Updates itself every night**: only changed years are re-parsed; tests and a sanity gate guard every deploy
-- [x] **High Court coverage** from e-Courts case details: Allahabad (with Lucknow), Bombay (all benches) and Madhya
-      Pradesh (Gwalior) so far; new courts are picked up automatically as the dataset adds them
+- [x] **All 25 High Courts**, with counsel read from the judgments and orders themselves, loaded nightly into Postgres
+      newest years first; plus e-Courts registry records for Allahabad, Bombay and Madhya Pradesh
+- [ ] **Older High Court years.** The free database fits roughly the latest year or two of every High Court; a larger
+      plan (or a second project) would take the backfill further
 - [x] **Name disambiguation**: era splitting for names reused decades apart, common-name flags, a public correction
       form and `corrections.json`
 - [ ] **Daily orders and records of proceedings from sci.gov.in.** These sit behind a captcha, and Courtcard will not

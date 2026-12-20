@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { rpc, HC_OUTCOME, type HcCase } from "@/lib/db";
 import { fmtDate } from "@/lib/fmt";
 import Avatar from "@/components/Avatar";
+import { courtShort } from "@/components/HcDb";
 
 export default function HcCaseView() {
   const cnr = (useSearchParams().get("cnr") ?? "").toUpperCase();
@@ -39,8 +40,8 @@ export default function HcCaseView() {
   };
   return (
     <div className="max-w-5xl mx-auto px-5 py-10">
-      <nav className="text-xs text-muted mb-6"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/high-courts/" className="hover:text-ink">High Courts</Link> / {c.court.name}</nav>
-      <div className="eyebrow">{c.court.name}{k.bench ? ` · ${k.bench}` : ""}</div>
+      <nav className="text-xs text-muted mb-6"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/high-courts/" className="hover:text-ink">High Courts</Link> / {`High Court · ${courtShort(c.court.name)}`}</nav>
+      <div className="eyebrow">{`High Court · ${courtShort(c.court.name)}`}{k.bench ? ` · ${k.bench}` : ""}</div>
       <h1 className="serif text-3xl md:text-4xl font-semibold mt-2">{k.title || k.cnr}</h1>
       <div className="flex flex-wrap gap-2 mt-4">
         <span className="badge">CNR {k.cnr}</span>

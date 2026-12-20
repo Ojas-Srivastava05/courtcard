@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { rpc, forSide, HC_OUTCOME, type HcProfile } from "@/lib/db";
 import { fmtDate, pct } from "@/lib/fmt";
 import Avatar from "@/components/Avatar";
+import { courtShort } from "@/components/HcDb";
 import { Metric, SectionTitle } from "@/components/ui";
 
 const TAG = { fav: ["Favourable", "text-pos"], unf: ["Unfavourable", "text-neg"], part: ["Partly", "text-mid"] } as const;
@@ -25,11 +26,11 @@ export default function HcCounsel() {
   const scored = a.w + a.l + a.p;
   return (
     <div className="max-w-6xl mx-auto px-5 py-10">
-      <nav className="text-xs text-muted mb-6"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/high-courts/" className="hover:text-ink">High Courts</Link> / {p.court?.name}</nav>
+      <nav className="text-xs text-muted mb-6"><Link href="/" className="hover:text-ink">Home</Link> / <Link href="/high-courts/" className="hover:text-ink">High Courts</Link> / {p.court ? `High Court · ${courtShort(p.court.name)}` : ""}</nav>
       <div className="flex items-center gap-5">
         <Avatar name={a.name} size={88} />
         <div>
-          <div className="eyebrow">{p.court?.name}</div>
+          <div className="eyebrow">{p.court ? `High Court · ${courtShort(p.court.name)}` : ""}</div>
           <h1 className="serif text-4xl font-semibold mt-1">{a.name}</h1>
           <p className="text-sm text-muted mt-1">Named as counsel in High Court orders and judgments, {a.first_year}–{a.last_year}</p>
         </div>

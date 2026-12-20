@@ -113,9 +113,14 @@ def _slugify(s):
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s.lower())).strip("-")
 
 
+def court_short(name):
+    n = re.sub(r"(?i)^(the\s+)?high\s+court\s+(of|for)\s+(the\s+)?(state\s+of\s+)?", "", name.strip())
+    n = re.sub(r"(?i)\s+high\s+court\b.*$", "", n).split(" at ")[0].strip()
+    return n.title() if n.isupper() or n.islower() else n
+
+
 def court_slug(name):
-    n = re.sub(r"(?i)^high court (of|for)\s+|\s+high court$", "", name).strip()
-    return _slugify(n.split(" at ")[0]) or "hc"
+    return _slugify(court_short(name)) or "hc"
 
 
 def meta_for(year, court, bench):
@@ -162,6 +167,8 @@ def load_archive(arc, etag, workers):
             for k, v in (("title", getattr(r, "title", "")), ("judge", getattr(r, "judge", "")), ("disposal", getattr(r, "disposal_nature", ""))):
                 if v:
                     c[k] = str(v)
+        bench_key = re.sub(r"[^a-z]", "", str(getattr(r, "judge", "") or "").lower())
+        counsel = [x for x in counsel if not (bench_key and re.sub(r"[^a-z]", "", x[0].lower()) in bench_key)]   # judges are not counsel
         if counsel:
             with_counsel += 1
         for n, side, _ in counsel:
