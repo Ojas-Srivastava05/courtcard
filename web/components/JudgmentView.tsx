@@ -53,7 +53,7 @@ export default function JudgmentView() {
       <h1 className="serif text-3xl md:text-4xl font-semibold mt-2">{j.t}</h1>
       <div className="flex flex-wrap gap-2 mt-4">
         <span className="badge badge-accent">{OUTCOME_LABEL[j.o] ?? j.o}</span>
-        {j.disp && <span className="badge">{j.disp}</span>}
+        {j.disp && j.disp !== (OUTCOME_LABEL[j.o] ?? j.o) && <span className="badge">{j.disp}</span>}
         {j.cite && <span className="badge">{j.cite}</span>}
         {j.nc && j.nc !== j.cite && <span className="badge">{j.nc}</span>}
       </div>
