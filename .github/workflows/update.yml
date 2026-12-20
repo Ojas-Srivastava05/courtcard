@@ -127,7 +127,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - name: Build site
         working-directory: web
-        env: { NEXT_PUBLIC_BASE_PATH: /courtcard }
+        # GUIDE_URL: repository variable holding the guide's Lambda Function URL (infra/guide); unset = guide off.
+        env: { NEXT_PUBLIC_BASE_PATH: /courtcard, NEXT_PUBLIC_GUIDE_URL: "${{ vars.GUIDE_URL }}" }
         run: |
           npm ci --no-audit --no-fund
           npx next build
