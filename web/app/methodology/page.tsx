@@ -116,13 +116,23 @@ export default function Methodology() {
         reported judgments only. Bulk access to orders can be sought from the Registry; if it is granted, the pipeline can take it as another source.
       </Note>
 
-      <H>8. High Courts</H>
+      <span id="high-courts" /><H>8. High Courts</H>
       <p>
         High Court figures come from the e-Courts case details in the open High Court dataset, where the registry records the advocate for
         each side and the disposal. Only allowed, dismissed and partly allowed matters are scored; &ldquo;disposed of&rdquo;, withdrawn,
         infructuous, transferred and default dismissals are shown but not scored. The baseline is the share of favourable outcomes for the same
         side, court and case type, and rankings need {30} scored outcomes. Government designations (&ldquo;G.A.&rdquo;,
         &ldquo;C.S.C.&rdquo;, &ldquo;Advocate General&rdquo;) and law firms are not treated as individual advocates.
+      </p>
+      <p className="mt-3">
+        A second, larger High Court source is the judgments and orders themselves: the open dataset publishes the PDF of every order of
+        every High Court. Each night a slice of these archives is read, newest years first; only the first two pages of each order are
+        used, where courts print the appearances (&ldquo;For the Petitioner: &hellip;&rdquo;, &ldquo;Through: &hellip;, Advocate&rdquo;,
+        &ldquo;BY ADVS.&rdquo;). In a sample of 1,000 orders from all 25 High Courts, counsel were found in 83% and a side in most of those.
+        Every order of a case is merged into one record by its CNR number, so an advocate&rsquo;s count is of cases, not hearings. Advocates
+        are grouped by spelling within one High Court; the same person in two courts has two profiles. Outcomes come from the disposal
+        recorded for the case and are scored only for allowed, dismissed and partly allowed matters. These records are stored in a database
+        and loaded live on the advocate and case pages.
       </p>
 
       <H>9. Updates and reproducibility</H>

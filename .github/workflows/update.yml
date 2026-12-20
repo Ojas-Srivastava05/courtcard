@@ -77,8 +77,46 @@ jobs:
           path: data/parsed/sc/
           retention-days: 3
 
+  # High Court judgments and orders -> Supabase (Postgres). Newest years first, a slice per night,
+  # until the database reaches its size budget. Not run for code pushes.
+  hc-plan:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      jobs: ${{ steps.p.outputs.hc_jobs }}
+      any: ${{ steps.p.outputs.hc_any }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r pipeline/requirements.txt
+      - id: p
+        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
+        run: python pipeline/hc_load.py plan --years $(seq $(date +%Y) -1 2010) --max-gb 200 --jobs 20
+
+  hc-load:
+    needs: hc-plan
+    if: needs.hc-plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        archives: ${{ fromJson(needs.hc-plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r pipeline/requirements.txt
+      - name: Load High Court archives
+        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
+        run: python pipeline/hc_load.py load ${{ matrix.archives }}
+
   build:
-    needs: [plan, parse]
+    needs: [plan, parse, hc-load]
     # Build even if some years failed to parse: their previous parse (if any) is kept.
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
@@ -111,6 +149,14 @@ jobs:
           restore-keys: wd-
       - name: Portraits and bios (Wikidata / Wikimedia Commons; keeps the cached copy if unreachable)
         run: python pipeline/photos.py || echo "::warning::Wikidata unavailable, using cached portraits"
+      - name: High Court case database (totals and advocate list; keeps the committed copy if unreachable)
+        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
+        run: |
+          python pipeline/hc_load.py refresh || {
+            echo "::warning::High Court database unavailable; building without it"
+            echo '{"cases":0,"advocates":0,"db_mb":0,"courts":[],"generated":"","listed":0,"min_listed":3}' > web/data/hcdb_summary.json
+            mkdir -p web/public/data/hcdb && echo '[]' > web/public/data/hcdb/index.json
+          }
       - name: Supreme Court statistics
         run: python pipeline/build.py
       - name: Sanity gate
@@ -150,12 +196,12 @@ jobs:
       - name: Smoke test
         run: |
           sleep 20
-          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /data/search.json /data/cases.json /data/hc/index.json /feed.xml /sitemap.xml; do
+          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); echo "$p $code"; test "$code" = 200
           done
 
   report-failure:
-    needs: [plan, parse, build, deploy]
+    needs: [plan, parse, hc-plan, hc-load, build, deploy]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
