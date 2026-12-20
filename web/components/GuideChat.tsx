@@ -111,8 +111,8 @@ export default function GuideChat({ compact = false }: { compact?: boolean }) {
           <p className="mt-1.5">{note}</p>
           <ul className="mt-1.5 space-y-0.5">{aid.map((a) => <li key={a.label}>{a.label}: <span className="text-ink-2">{a.value}</span></li>)}</ul>
           <p className="mt-1.5">
-            Privacy: your messages are sent to the guide (a Claude model on Amazon Bedrock) only to write a reply. They are not stored or logged; only
-            anonymous daily counters are kept to limit use. Please leave out names, phone numbers and case numbers.
+            Privacy: your messages are sent to an AI model run by an outside provider only to write a reply. Courtcard does not store or log them;
+            it keeps only anonymous daily counters to limit use. Please leave out names, phone numbers and case numbers.
           </p>
         </details>
         <form onSubmit={(e) => { e.preventDefault(); send(draft); }} className="flex gap-2 items-end">

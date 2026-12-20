@@ -20,18 +20,16 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import boto3
-from botocore.config import Config
 from botocore.exceptions import ClientError
 
 import data
+import llm
 from prompt import SYSTEM, TOOLS
 
 ENV = os.environ.get
 TABLE = ENV("TABLE", "courtcard-guide-limits")
-MODEL = ENV("MODEL_ID", "in.anthropic.claude-haiku-5-5")
-EXTRA = json.loads(ENV("MODEL_EXTRA", '{"thinking": {"type": "disabled"}}') or "{}")
-PRICE_IN = float(ENV("PRICE_IN_PER_M", "0.15"))     # USD per million input tokens (set a little above list price)
-PRICE_OUT = float(ENV("PRICE_OUT_PER_M", "0.75"))   # USD per million output tokens
+PRICE_IN = float(ENV("PRICE_IN_PER_M", "0.15"))     # USD per million input tokens of the chosen model (a little above list)
+PRICE_OUT = float(ENV("PRICE_OUT_PER_M", "0.75"))   # USD per million output tokens (incl. reasoning tokens)
 DAY_USD = float(ENV("DAY_USD", "0.30"))
 MONTH_USD = float(ENV("MONTH_USD", "8.00"))
 DAY_MSGS = int(ENV("DAY_MSGS", "1000"))
@@ -49,7 +47,6 @@ ORIGINS = {o.strip() for o in ENV("ALLOWED_ORIGINS", "").split(",") if o.strip()
 IST = timezone(timedelta(hours=5, minutes=30))
 
 ddb = boto3.client("dynamodb")
-bedrock = boto3.client("bedrock-runtime", config=Config(read_timeout=25, retries={"max_attempts": 2}))
 lam = boto3.client("lambda")
 
 _local = {"day": "", "hits": 0}
@@ -154,30 +151,6 @@ def run_tool(name, args, cards):
                     if added else "No advocates to list for this court/area in Courtcard's records."}
 
 
-def converse(messages, cards):
-    usage = {"in": 0, "out": 0, "calls": 0}
-    text = ""
-    for i in range(MAX_CALLS):
-        kw = {"modelId": MODEL, "system": [{"text": SYSTEM}], "messages": messages,
-              "inferenceConfig": {"maxTokens": MAX_TOKENS}, "toolConfig": {"tools": TOOLS}}
-        if EXTRA:
-            kw["additionalModelRequestFields"] = EXTRA
-        r = bedrock.converse(**kw)
-        u = r.get("usage", {})
-        usage["in"] += u.get("inputTokens", 0) + u.get("cacheReadInputTokens", 0) + u.get("cacheWriteInputTokens", 0)
-        usage["out"] += u.get("outputTokens", 0)
-        usage["calls"] += 1
-        msg = r["output"]["message"]
-        text = "\n".join(b["text"] for b in msg["content"] if "text" in b).strip() or text
-        uses = [b["toolUse"] for b in msg["content"] if "toolUse" in b]
-        if r.get("stopReason") != "tool_use" or not uses or i == MAX_CALLS - 1:
-            break
-        messages = messages + [msg, {"role": "user", "content": [
-            {"toolResult": {"toolUseId": t["toolUseId"], "content": [{"json": run_tool(t["name"], t.get("input") or {}, cards)}]}}
-            for t in uses[:3]]}]
-    return text, usage
-
-
 def handler(event, context):
     http = (event.get("requestContext") or {}).get("http") or {}
     if http.get("method") != "POST":
@@ -219,6 +192,8 @@ def handler(event, context):
             return resp(400, {"status": "error"})
         if sum(1 for m in messages if m["role"] == "user") > MAX_USER_TURNS:
             return canned("too_long")
+        if not llm.ready():  # e.g. the API key parameter has not been stored yet
+            return canned("unavailable")
 
         # 3. Per visitor (salted, daily-rotating hash of the IP; the IP itself is never stored).
         ip = http.get("sourceIp", "")
@@ -259,9 +234,10 @@ def handler(event, context):
     cards, usage, status, text = [], {"in": 0, "out": 0, "calls": 0}, "ok", ""
     t0 = time.time()
     try:
-        text, usage = converse(messages, cards)
-    except ClientError as e:
-        print(json.dumps({"event": "model_error", "code": e.response["Error"]["Code"], "msg": e.response["Error"].get("Message", "")[:120]}))
+        text, usage = llm.converse(SYSTEM, [{"role": m["role"], "text": m["content"][0]["text"]} for m in messages], TOOLS,
+                                   MAX_TOKENS, MAX_CALLS, lambda name, args: run_tool(name, args, cards))
+    except llm.ProviderError as e:
+        print(json.dumps({"event": "model_error", "provider": llm.PROVIDER, "error": str(e)[:120]}))
         status = "unavailable"
     actual = micro((usage["in"] * PRICE_IN + usage["out"] * PRICE_OUT) / 1e6)
     try:
@@ -269,7 +245,7 @@ def handler(event, context):
         add(f"m#{month}", ttl_month, "ADD c :d", {":d": n(actual - reserve)})
     except ClientError:
         pass  # the reservation stays: errs on the side of spending less
-    print(json.dumps({"event": "turn", "status": status, "calls": usage["calls"], "in": usage["in"], "out": usage["out"],
+    print(json.dumps({"event": "turn", "provider": llm.PROVIDER, "model": llm.MODEL, "status": status, "calls": usage["calls"], "in": usage["in"], "out": usage["out"],
                       "usd": actual / 1e6, "cards": len(cards), "ms": int((time.time() - t0) * 1000)}))
     if status != "ok" or not text:
         return canned("unavailable")

@@ -15,6 +15,7 @@ ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 FN_ARN="arn:aws:lambda:$AWS_REGION:$ACCOUNT:function:$FN"
 ORIGINS="https://ojas-srivastava05.github.io,https://courtcard-ten.vercel.app,http://localhost:3000,http://127.0.0.1:3000"
 MODEL_ID="${MODEL_ID:-in.anthropic.claude-haiku-5-5}"
+KEY_PARAM=/courtcard/guide/llm-key   # SSM SecureString holding the OpenAI-compatible API key (stored by the owner)
 
 echo "== DynamoDB counters table"
 if ! aws dynamodb describe-table --table-name $TABLE >/dev/null 2>&1; then
@@ -42,7 +43,11 @@ aws iam put-role-policy --role-name $ROLE --policy-name guide --policy-document 
    "arn:aws:bedrock:$AWS_REGION:$ACCOUNT:inference-profile/$MODEL_ID",
    "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-*"]},
  {"Effect":"Allow","Action":["aws-marketplace:ViewSubscriptions","aws-marketplace:Subscribe"],"Resource":"*"},
- {"Effect":"Allow","Action":"lambda:PutFunctionConcurrency","Resource":"$FN_ARN"}
+ {"Effect":"Allow","Action":"lambda:PutFunctionConcurrency","Resource":"$FN_ARN"},
+ {"Effect":"Allow","Action":"ssm:GetParameter","Resource":"arn:aws:ssm:$AWS_REGION:$ACCOUNT:parameter$KEY_PARAM"},
+ {"Effect":"Allow","Action":"kms:Decrypt","Resource":"*","Condition":{
+   "StringEquals":{"kms:ViaService":"ssm.$AWS_REGION.amazonaws.com",
+                   "kms:EncryptionContext:PARAMETER_ARN":"arn:aws:ssm:$AWS_REGION:$ACCOUNT:parameter$KEY_PARAM"}}}
 ]}
 JSON
 )"
@@ -63,16 +68,28 @@ PY
 # Keep the existing salt so per-visitor counters survive redeploys; create one the first time. Never printed.
 SALT=$(aws lambda get-function-configuration --function-name $FN --query 'Environment.Variables.IP_SALT' --output text 2>/dev/null || true)
 if [ -z "$SALT" ] || [ "$SALT" = "None" ]; then SALT=$(python3 -c 'import secrets; print(secrets.token_hex(24))'); fi
-ENVJSON=$(python3 - "$SALT" "$ORIGINS" "$MODEL_ID" <<'PY'
-import json, sys, os
-salt, origins, model = sys.argv[1:4]
-v = {"TABLE": "courtcard-guide-limits", "MODEL_ID": model, "IP_SALT": salt, "ALLOWED_ORIGINS": origins,
-     "SITE_URL": "https://courtcard-ten.vercel.app",
-     "DAY_USD": os.environ.get("DAY_USD", "0.30"), "MONTH_USD": os.environ.get("MONTH_USD", "8.00"),
-     "IP_MSGS": os.environ.get("IP_MSGS", "25"), "DAY_MSGS": os.environ.get("DAY_MSGS", "1000"),
-     "PRICE_IN_PER_M": os.environ.get("PRICE_IN_PER_M", "0.15"), "PRICE_OUT_PER_M": os.environ.get("PRICE_OUT_PER_M", "0.75")}
-if "MODEL_EXTRA" in os.environ:
-    v["MODEL_EXTRA"] = os.environ["MODEL_EXTRA"]
+# Settings: values exported when running this script win; otherwise the function's current values are kept;
+# otherwise the defaults below (Gemini Flash through its OpenAI-compatible endpoint).
+CURRENT=$(aws lambda get-function-configuration --function-name $FN --query 'Environment.Variables' --output json 2>/dev/null || echo '{}')
+ENVJSON=$(SALT="$SALT" ORIGINS="$ORIGINS" MODEL_ID="$MODEL_ID" KEY_PARAM="$KEY_PARAM" CURRENT="$CURRENT" python3 <<'PY'
+import json, os
+cur = json.loads(os.environ.get("CURRENT") or "{}") or {}
+defaults = {
+    "GUIDE_PROVIDER": "openai",
+    "GUIDE_LLM_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "GUIDE_LLM_MODEL": "gemini-2.5-flash",
+    "GUIDE_LLM_EXTRA": '{"reasoning_effort": "none"}',
+    "GUIDE_LLM_MAX_TOKENS_PARAM": "max_tokens",
+    "PRICE_IN_PER_M": "0.33", "PRICE_OUT_PER_M": "2.75",
+    "DAY_USD": "0.30", "MONTH_USD": "8.00", "IP_MSGS": "25", "DAY_MSGS": "1000",
+}
+v = {k: os.environ.get(k) or cur.get(k) or d for k, d in defaults.items()}
+v.update({"TABLE": "courtcard-guide-limits", "MODEL_ID": os.environ["MODEL_ID"], "IP_SALT": os.environ["SALT"],
+          "ALLOWED_ORIGINS": os.environ["ORIGINS"], "SITE_URL": "https://courtcard-ten.vercel.app",
+          "GUIDE_LLM_KEY_PARAM": os.environ["KEY_PARAM"]})
+for k in ("MODEL_EXTRA",):
+    if os.environ.get(k) or cur.get(k):
+        v[k] = os.environ.get(k) or cur.get(k)
 print(json.dumps({"Variables": v}))
 PY
 )

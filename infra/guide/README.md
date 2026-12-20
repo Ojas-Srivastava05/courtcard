@@ -9,7 +9,8 @@ contacts (NALSA 15100, State and District Legal Services Authorities).
 ```
 browser (GuideChat.tsx) --POST {messages:[{role,text}]}--> Lambda Function URL (courtcard-guide, ap-south-1)
                                                               |-- DynamoDB courtcard-guide-limits (counters only)
-                                                              |-- Bedrock Converse, Claude Haiku 5.5 (in.anthropic.claude-haiku-5-5)
+                                                              |-- model: any OpenAI-compatible chat API (default Gemini Flash),
+                                                              |          key from SSM /courtcard/guide/llm-key; or Bedrock (switch)
                                                               |-- tools: find_advocates / lookup_advocate
                                                                      |-- SC: <site>/data/rank.json (cached 6 h)
                                                                      |-- HC: Supabase hc_search (publishable, read-only)
@@ -22,6 +23,7 @@ advocates were listed, never their names or figures, so it cannot invent or embe
 
 - `lambda/handler.py`: request handling, limits, the model loop
 - `lambda/prompt.py`: system prompt and tool definitions
+- `lambda/llm.py`: model providers (OpenAI-compatible chat completions, Amazon Bedrock Converse)
 - `lambda/data.py`: the two lookups
 - `deploy.sh`: creates or updates everything (idempotent): `AWS_PROFILE=kohra ./infra/guide/deploy.sh`
 - `test_local.py`: offline checks of the guards with a fake model (`pip install boto3`)
@@ -52,6 +54,25 @@ Set the repository variable `GUIDE_URL` to the Function URL printed by `deploy.s
 as `NEXT_PUBLIC_GUIDE_URL`. Unset, the guide shows the legal-aid contacts and a "not switched on" note.
 Allowed origins: https://ojas-srivastava05.github.io, https://courtcard-ten.vercel.app, http://localhost:3000,
 http://127.0.0.1:3000 (edit `ORIGINS` in `deploy.sh` to add the S3 copy once it has a stable origin).
+
+## Model provider
+
+Set at deploy time (exported values win, otherwise the function's current values are kept):
+
+| Variable | Gemini Flash (default) | OpenAI mini | Bedrock |
+|---|---|---|---|
+| `GUIDE_PROVIDER` | `openai` | `openai` | `bedrock` |
+| `GUIDE_LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | `https://api.openai.com/v1` | |
+| `GUIDE_LLM_MODEL` | `gemini-2.5-flash` | `gpt-5-mini` | (uses `MODEL_ID`) |
+| `GUIDE_LLM_EXTRA` | `{"reasoning_effort": "none"}` | `{"reasoning_effort": "minimal"}` | |
+| `GUIDE_LLM_MAX_TOKENS_PARAM` | `max_tokens` | `max_completion_tokens` | |
+| `PRICE_IN_PER_M` / `PRICE_OUT_PER_M` | `0.33` / `2.75` | `0.28` / `2.20` | `0.15` / `0.75` |
+
+The API key is never in code, env vars or logs. The owner stores it once:
+`aws ssm put-parameter --profile kohra --region ap-south-1 --name /courtcard/guide/llm-key --type SecureString --value "<key>"`
+(add `--overwrite` to rotate). The function reads it at runtime (cached per container; a missing key is re-checked
+every 5 minutes) and can read no other parameter. Until it exists the guide answers "not available right now".
+Use a paid-tier key: on Google's free tier, prompts may be used to improve Google's products.
 
 ## Deployed
 

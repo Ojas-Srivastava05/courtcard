@@ -30,13 +30,9 @@ class FakeTable:
         return {"Attributes": {k: {"N": str(x)} for k, x in it.items()}}
 
 
-class FakeModel:
+class FakeBedrock:
     """First call asks for the Bihar High Court list, second call answers."""
-    def __init__(self):
-        self.calls = []
-
     def converse(self, **kw):
-        self.calls.append(kw)
         last = kw["messages"][-1]["content"][0]
         if "toolResult" in last:
             assert "Manoj" not in json.dumps(last), "model must not see advocate names"
@@ -45,6 +41,20 @@ class FakeModel:
         return {"stopReason": "tool_use", "usage": {"inputTokens": 2500, "outputTokens": 60},
                 "output": {"message": {"role": "assistant", "content": [
                     {"toolUse": {"toolUseId": "t1", "name": "find_advocates", "input": {"court": "patna"}}}]}}}
+
+
+def fake_openai_post(body):
+    """Same conversation in OpenAI chat-completions shape."""
+    assert body["model"] and body["tools"][0]["type"] == "function"
+    assert "additionalProperties" not in json.dumps(body["tools"]), "schema must be plain for Gemini"
+    last = body["messages"][-1]
+    if last["role"] == "tool":
+        assert "Manoj" not in last["content"], "model must not see advocate names"
+        return {"choices": [{"message": {"role": "assistant", "content": "This is usually a bail matter..."}}],
+                "usage": {"prompt_tokens": 3000, "completion_tokens": 200}}
+    return {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "find_advocates", "arguments": '{"court": "patna"}'}}]}}],
+        "usage": {"prompt_tokens": 2500, "completion_tokens": 60}}
 
 
 def ev(body, origin="https://courtcard-ten.vercel.app", ip="1.2.3.4"):
@@ -57,13 +67,25 @@ def call(*a, **k):
 
 
 handler.ddb = FakeTable()
-handler.bedrock = FakeModel()
+llm = handler.llm
+llm._bedrock = FakeBedrock()
 handler.lam = type("L", (), {"put_function_concurrency": lambda self, **k: print("  kill switch called", k)})()
 q = {"messages": [{"role": "user", "text": "My brother was arrested in Patna, bail was rejected by the sessions court."}]}
 
 code, b = call(q)
 assert code == 200 and b["status"] == "ok" and b["advocates"] and all(a["href"].startswith("/high-courts/counsel/") for a in b["advocates"]), b
-print("ok: answer with", len(b["advocates"]), "advocate cards; usage", b["usage"], "; note present:", bool(b["note"]))
+print("ok (bedrock): answer with", len(b["advocates"]), "advocate cards; usage", b["usage"], "; note present:", bool(b["note"]))
+
+llm.PROVIDER, llm.MODEL = "openai", "test-model"
+llm._key.update(value=None, checked=0.0)
+llm._ssm = type("S", (), {"get_parameter": lambda self, **k: (_ for _ in ()).throw(
+    ClientError({"Error": {"Code": "ParameterNotFound"}}, "GetParameter"))})()
+code, b = call(q, ip="2.2.2.2"); assert b["status"] == "unavailable", b; print("ok (openai): no key stored -> unavailable")
+llm._key.update(value="test-key", checked=1.0)
+llm._post = fake_openai_post
+code, b = call(q, ip="3.3.3.3")
+assert code == 200 and b["status"] == "ok" and len(b["advocates"]) == 6, b
+print("ok (openai): answer with", len(b["advocates"]), "advocate cards; usage", b["usage"])
 assert call(q, origin="https://evil.example")[0] == 403; print("ok: foreign origin refused")
 call(q); call(q)
 code, b = call(q); assert code == 429 and b["status"] == "limited"; print("ok: per-visitor limit ->", b["status"])

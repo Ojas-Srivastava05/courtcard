@@ -31,28 +31,28 @@ Supreme Court subject areas: {", ".join(SC_AREAS)}. (High Court records are not 
 """
 
 TOOLS = [
-    {"toolSpec": {
+    {
         "name": "find_advocates",
         "description": "List advocates with the most recorded cases in one court (for the Supreme Court, optionally in a subject area), with their neutral public records. The list is shown to the person below your reply.",
-        "inputSchema": {"json": {
+        "schema": {
             "type": "object",
             "properties": {
                 "court": {"type": "string", "enum": [*HIGH_COURTS.keys(), "supreme-court"], "description": "High Court slug, or supreme-court"},
                 "area": {"type": "string", "enum": SC_AREAS, "description": "Supreme Court subject area (ignored for High Courts)"},
             },
             "required": ["court"], "additionalProperties": False,
-        }},
-    }},
-    {"toolSpec": {
+        },
+    },
+    {
         "name": "lookup_advocate",
         "description": "Look up a specific advocate by name in Courtcard's records. Use only when the person names an advocate.",
-        "inputSchema": {"json": {
+        "schema": {
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "Advocate's name as the person wrote it"},
                 "court": {"type": "string", "enum": [*HIGH_COURTS.keys(), "supreme-court"], "description": "Court, if known"},
             },
             "required": ["name"], "additionalProperties": False,
-        }},
-    }},
+        },
+    },
 ]
