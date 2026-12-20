@@ -10,7 +10,7 @@ The parser reads only the header (before the body of the order) and returns
 """
 import re
 
-HC_PARSER_VERSION = "2026.12.20-2"
+HC_PARSER_VERSION = "2026.12.20-3"
 
 PET_W = r"petitioner|appellant|applicant|plaintiff|revisionist|complainant|accused|caveator|objector|claimant|decree[- ]holder|writ petitioner"
 RES_W = r"respondent|defendant|opposite\s*part(?:y|ies)|opp\.?\s*part(?:y|ies)|non[- ]applicant|state|union of india|caveatee|judgment[- ]debtor|o\.?p\.?|resp\.?|r[- ]?\d"
@@ -120,6 +120,29 @@ def _split_names(chunk):
     return out
 
 
+def header_judges(lines):
+    """Names of the judges on the bench, as printed in the order ("JUSTICE X", "(X, J.)", "X, CHIEF JUSTICE")."""
+    if isinstance(lines, str):
+        lines = [l.strip() for l in lines.splitlines() if l.strip()][:80]
+    judges = set()
+    for i, l in enumerate(lines):
+        for m in re.finditer(r"justice\s*([A-Za-z. ]{0,40})", l, re.I):
+            cand = m.group(1) if len(m.group(1).strip()) >= 4 else (lines[i + 1] if i + 1 < len(lines) else "")
+            n, _ = _clean_name(cand)
+            if n:
+                judges.add(n.lower())
+        m = re.search(r"([A-Za-z. ]{4,40}?)\s*,?\s*(?:hon'?ble\s+)?(?:the\s+)?(?:acting\s+)?(?:chief\s+justice|c\.\s*j\.?)\s*\)?\s*$", l, re.I)
+        if m:                                                                              # "RAMESH SINHA, CHIEF JUSTICE"
+            n, _ = _clean_name(re.sub(r"(?i)^.*\b(?:shri|sri|mr\.?|mrs\.?|ms\.?|smt\.?|dr\.?)\s+", "", m.group(1)))
+            if n:
+                judges.add(n.lower())
+        if re.search(r",\s*j\.?\s*$|\(\s*[A-Za-z. ]+,\s*j\.?\s*\)", l, re.I):     # "(AJAY BHANOT, J.)"
+            n, _ = _clean_name(re.sub(r"(?i)^.*\b(?:shri|sri|mr\.?|mrs\.?|ms\.?|smt\.?|dr\.?|justice)\s+", "", re.sub(r",\s*j\.?.*$", "", l.strip("() "), flags=re.I)))
+            if n:
+                judges.add(n.lower())
+    return judges
+
+
 def parse_counsel(text):
     """Return a list of (name, side, senior) found in the header of an HC order or judgment."""
     lines = _header(text)
@@ -184,17 +207,7 @@ def parse_counsel(text):
         elif TITLE_LINE_RE.match(l) and len(l) < 120:
             seg, seg_side, loose = [l], None, True
     flush()
-    judges = set()
-    for i, l in enumerate(lines):
-        for m in re.finditer(r"justice\s*([A-Za-z. ]{0,40})", l, re.I):
-            cand = m.group(1) if len(m.group(1).strip()) >= 4 else (lines[i + 1] if i + 1 < len(lines) else "")
-            n, _ = _clean_name(cand)
-            if n:
-                judges.add(n.lower())
-        if re.search(r",\s*j\.?\s*$|\(\s*[A-Za-z. ]+,\s*j\.?\s*\)", l, re.I):     # "(AJAY BHANOT, J.)"
-            n, _ = _clean_name(re.sub(r",\s*j\.?.*$", "", l.strip("() "), flags=re.I))
-            if n:
-                judges.add(n.lower())
+    judges = header_judges(lines)
     found = {k: v for k, v in found.items() if k[0].lower() not in judges}
     # a name recorded with a known side drops its "u" duplicate
     sided = {n for (n, s) in found if s != "u"}

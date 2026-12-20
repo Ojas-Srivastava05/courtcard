@@ -14,7 +14,7 @@ import urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(__file__))
-from hc_counsel import parse_counsel, HC_PARSER_VERSION  # noqa: E402
+from hc_counsel import header_judges, parse_counsel, HC_PARSER_VERSION  # noqa: E402
 from hc import hc_outcome  # noqa: E402
 
 BUCKET = "https://indian-high-court-judgments.s3.amazonaws.com"
@@ -106,7 +106,7 @@ def plan(a):
 # ------------------------------------------------------------------------------------------------ load
 def _pdf_counsel(blob):
     txt = subprocess.run(["pdftotext", "-l", "2", "-", "-"], input=blob, capture_output=True, timeout=60).stdout.decode("utf8", "ignore")
-    return parse_counsel(txt)
+    return parse_counsel(txt), {re.sub(r"[^a-z]", "", j) for j in header_judges(txt)}
 
 
 def _slugify(s):
@@ -123,6 +123,7 @@ def court_slug(name):
     return _slugify(court_short(name)) or "hc"
 
 
+@__import__("functools").lru_cache(maxsize=4)
 def meta_for(year, court, bench):
     import pandas as pd
     url = f"{BUCKET}/metadata/parquet/year={year}/court={court}/bench={bench}/metadata.parquet"
@@ -150,8 +151,12 @@ def load_archive(arc, etag, workers):
     t0 = time.time()
     resp = http(f"{BUCKET}/data/tar/{arc}")
 
-    def merge(name, counsel):
+    judge_keys = set()
+
+    def merge(name, res):
         nonlocal with_counsel
+        counsel, jk = res
+        judge_keys.update(k for k in jk if len(k) >= 6)
         r = meta.get(name)
         stem = name[:-4]
         cnr = (getattr(r, "cnr", "") or stem.split("_")[0]).upper()
@@ -195,25 +200,29 @@ def load_archive(arc, etag, workers):
                         try:
                             merge(name, f.result())
                         except Exception:
-                            merge(name, [])
+                            merge(name, ([], set()))
         for f in cf.as_completed(pending):
             try:
                 merge(pending[f], f.result())
             except Exception:
-                merge(pending[f], [])
+                merge(pending[f], ([], set()))
     t1 = time.time()
     with db() as con:
       if db_mb(con) >= BUDGET_MB:
           print(f"  {arc}: database at budget, not written", file=sys.stderr)
           return
-      write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]})
+      reload = con.execute("select 1 from hc_progress where archive = %s", (arc,)).fetchone() is not None
+      write_cases(con, court, cslug, bench, {k: v for k, v in cases.items() if v["counsel"]}, reload)
+      if judge_keys:
+          with con.cursor() as cur:
+              cur.executemany("insert into hc_judges(court, k) values (%s,%s) on conflict do nothing", [(court, k) for k in judge_keys])
       con.execute("insert into hc_progress(archive, etag, files, with_counsel) values (%s,%s,%s,%s) "
                 "on conflict (archive) do update set etag=excluded.etag, files=excluded.files, with_counsel=excluded.with_counsel, loaded_at=now()",
                   (arc, f"{etag}:{HC_PARSER_VERSION}", files, with_counsel))
     print(f"  {arc}: {files} PDFs, {with_counsel} with counsel, {len(cases)} cases; parse {t1-t0:.0f}s, write {time.time()-t1:.0f}s", file=sys.stderr)
 
 
-def write_cases(con, court, cslug, bench, cases):
+def write_cases(con, court, cslug, bench, cases, reload=False):
     if not cases:
         return
     # advocates
@@ -254,7 +263,7 @@ def write_cases(con, court, cslug, bench, cases):
                     decided, title, judge, disp = od, o[4] or title, o[5] or judge, o[6] or disp
                 of = o[2].isoformat() if o[2] else None
                 first = min(x for x in (first, of) if x) if (first or of) else None
-                orders = min(32000, orders + o[3])
+                orders = min(32000, max(orders, o[3]) if reload else orders + o[3])   # a re-read archive must not count its orders twice
             out.append((cnr, court, bench, decided, first, orders, (title or "")[:160], (judge or "")[:100], (disp or "")[:60],
                         OUT.get(hc_outcome(disp)), list(ids_sides), "".join(ids_sides.values())))
         for i in range(0, len(out), 2000):
@@ -288,6 +297,7 @@ def refresh(_a):
     con = db()
     t = time.time()
     con.execute("set statement_timeout = '15min'")
+    print(f"dropped {con.execute('select hc_drop_judges()').fetchone()[0]} judges' names", file=sys.stderr)
     con.execute("select hc_refresh_advocates()")
     n, c, mb = con.execute("select (select count(*) from hc_advocates where apps>0), (select count(*) from hc_cases), pg_database_size(current_database())/1e6").fetchone()
     print(f"refreshed in {time.time()-t:.0f}s: {c} cases, {n} advocates, {mb:.0f} MB", file=sys.stderr)
