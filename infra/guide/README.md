@@ -53,7 +53,14 @@ as `NEXT_PUBLIC_GUIDE_URL`. Unset, the guide shows the legal-aid contacts and a 
 Allowed origins: https://ojas-srivastava05.github.io, https://courtcard-ten.vercel.app, http://localhost:3000,
 http://127.0.0.1:3000 (edit `ORIGINS` in `deploy.sh` to add the S3 copy once it has a stable origin).
 
+## Deployed
+
+Endpoint (kohra, ap-south-1): https://rzjbyyv3wedv4jkzwja7ocsneq0zpamv.lambda-url.ap-south-1.on.aws/
+
 ## Bedrock access
 
 New accounts need the Anthropic use-case form submitted once and a non-zero tokens-per-minute quota for
-Claude Haiku 5.5. Until then every call fails and the guide answers "not available right now".
+Claude Haiku 5.5. On this account both are blocked at account level: the form API answers "Your account is not
+authorized to perform this action. Please create a support case", and the Haiku 5.5 tokens-per-minute quota is 0
+(AWS default 10,000,000), which Service Quotas cannot raise because the request must exceed the default. Both need an
+AWS Support case. Until then every call fails and the guide answers "not available right now".
