@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo skip",
+  "buildCommand": "mkdir -p .vercel-out",
+  "outputDirectory": ".vercel-out",
+  "redirects": [{ "source": "/", "destination": "/courtcard/", "permanent": false }],
+  "rewrites": [
+    { "source": "/courtcard/:path*", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*" },
+    { "source": "/:path*", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*" }
+  ]
+}
