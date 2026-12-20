@@ -1,22 +1,28 @@
 @import "tailwindcss";
 
-/* Editorial legal-reference palette: paper, ink, one restrained accent. */
+/*
+  Courtcard: a reference register, not a magazine.
+  Cool white paper, slate ink, one "stamp blue" (the colour of court seals and signatures).
+  Green / red / amber are reserved for outcomes and never used as decoration.
+*/
 :root {
-  --bg: #fbfaf7;
+  --bg: #f4f6f8;
   --panel: #ffffff;
-  --panel-2: #f3f1ec;
-  --line: #e2ded5;
-  --line-2: #ece9e2;
-  --ink: #1b2330;
-  --ink-2: #3b4555;
-  --muted: #6b7280;
-  --accent: #1f3a5f;      /* navy */
-  --accent-2: #8a1c2b;    /* oxblood, used sparingly */
-  --pos: #23704a;         /* favourable */
-  --neg: #a23b32;         /* unfavourable */
-  --mid: #9a6a12;         /* partly favourable */
-  --appellant: #1f3a5f;
-  --respondent: #6a7c93;
+  --panel-2: #eef1f4;
+  --line: #d9dee5;
+  --line-2: #e8ebef;
+  --ink: #1c2430;
+  --ink-2: #3d4756;
+  --muted: #667085;
+  --accent: #2a4d9b;      /* stamp blue */
+  --accent-ink: #1d3a7a;
+  --accent-wash: #eaf0fb;
+  --pos: #1e7a4f;         /* favourable */
+  --neg: #b3261e;         /* unfavourable */
+  --mid: #a06a00;         /* partly favourable */
+  --none: #c5ccd6;        /* not scored */
+  --appellant: #2a4d9b;
+  --respondent: #7a8aa3;
 }
 
 @theme inline {
@@ -28,7 +34,7 @@
   --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
-  --color-accent-2: var(--accent-2);
+  --color-accent-2: var(--accent-ink);
   --color-pos: var(--pos);
   --color-neg: var(--neg);
   --color-mid: var(--mid);
@@ -36,39 +42,59 @@
   --font-serif: var(--font-serif);
 }
 
-html { background: var(--bg); color-scheme: light; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font-body), system-ui, sans-serif; }
+html { background: var(--bg); color-scheme: light; -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body), system-ui, sans-serif; font-size: 15px; line-height: 1.55; overflow-x: hidden; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 
-.serif { font-family: var(--font-serif), Georgia, serif; }
-.num { font-variant-numeric: tabular-nums; }
-.eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.serif { font-family: var(--font-serif), Georgia, serif; letter-spacing: -0.01em; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+/* Small label above a value: sentence case, quiet. */
+.eyebrow { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+
+/* Panels are used only to group figures or tables, not to wrap every block. */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
 .rule { border-color: var(--line); }
 
+/* Tables read like a register: hairline rows, figures right-aligned, a sticky head. */
 table.data { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-table.data th { text-align: left; font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--panel-2); white-space: nowrap; }
-table.data td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line-2); vertical-align: top; }
-table.data tbody tr:hover td { background: #faf8f3; }
+table.data th { text-align: left; font-size: 0.78rem; color: var(--muted); font-weight: 500; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); background: var(--panel); white-space: nowrap; position: sticky; top: 0; }
+table.data td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+table.data tbody tr:last-child td { border-bottom: 0; }
+table.data tbody tr:hover td { background: #f7f9fc; }
 table.data td.r, table.data th.r { text-align: right; }
 
 a.link { color: var(--accent); text-decoration: none; }
-a.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.link:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
-.badge { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--panel-2); white-space: nowrap; }
-.badge-accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 7%, white); }
-.badge-warn { color: var(--mid); border-color: color-mix(in srgb, var(--mid) 35%, transparent); background: color-mix(in srgb, var(--mid) 8%, white); }
+.badge { display: inline-block; font-size: 0.72rem; font-weight: 500; padding: 0.05rem 0.45rem; border-radius: 2px; border: 1px solid var(--line); color: var(--ink-2); background: var(--panel-2); white-space: nowrap; line-height: 1.5; }
+.badge-accent { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 28%, transparent); background: var(--accent-wash); }
+.badge-warn { color: var(--mid); border-color: color-mix(in srgb, var(--mid) 30%, transparent); background: color-mix(in srgb, var(--mid) 7%, white); }
 
-.res { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 3px; white-space: nowrap; }
-.res-W { color: var(--pos); background: color-mix(in srgb, var(--pos) 10%, white); }
-.res-L { color: var(--neg); background: color-mix(in srgb, var(--neg) 9%, white); }
-.res-D { color: var(--mid); background: color-mix(in srgb, var(--mid) 10%, white); }
+.res { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.4rem; border-radius: 2px; white-space: nowrap; }
+.res-W { color: var(--pos); background: color-mix(in srgb, var(--pos) 9%, white); }
+.res-L { color: var(--neg); background: color-mix(in srgb, var(--neg) 8%, white); }
+.res-D { color: var(--mid); background: color-mix(in srgb, var(--mid) 9%, white); }
 .res-- { color: var(--muted); background: var(--panel-2); }
 
-input, select { background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 4px; }
-input:focus, select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 0; }
+input, select { background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 3px; min-width: 0; }
+input::placeholder { color: #8a94a6; }
+input:focus-visible, select:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.btn { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; padding: 0.5rem 0.95rem; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 500; padding: 0.45rem 0.9rem; border-radius: 3px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); white-space: nowrap; }
 .btn:hover { border-color: var(--ink-2); }
 .btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
-.btn-primary:hover { background: #172d4a; }
+.btn-primary:hover { background: var(--accent-ink); border-color: var(--accent-ink); }
+
+/* Docket strip: one tick per case, in date order, coloured by outcome. */
+.docket { display: flex; align-items: stretch; gap: 1px; height: 28px; }
+.docket > span { flex: 1 1 0; min-width: 1px; max-width: 6px; border-radius: 1px; }
+
+/* Horizontal scroll for wide tables on phones, without the page itself scrolling. */
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Grid and flex children may shrink below their content (wide tables scroll inside their own box). */
+.grid > *, .flex > * { min-width: 0; }

@@ -63,6 +63,7 @@ export default function ProfileView({ p }: { p: Profile }) {
             <Metric label="Success rate" value={pct(r.win)} sub={r.ci ? `90% interval ${pct(r.ci[0])}–${pct(r.ci[1])}` : "No scored outcomes"} />
             <Metric label="Relative to baseline" value={pts(r.wae_shrunk)} cls={ptsClass(r.wae_shrunk)} sub={`Adjusted percentage points · baseline ${pct(r.exp)}`} />
           </div>
+          <Docket cases={p.cases} />
           {small && (
             <p className="text-xs text-mid mt-4">
               Fewer than 15 scored outcomes: this profile is not ranked, and the baseline comparison is adjusted strongly toward zero.
@@ -78,7 +79,7 @@ export default function ProfileView({ p }: { p: Profile }) {
           <div className="grid md:grid-cols-2 gap-5">
             {sides.map(([label, rec, color]) => (
               <div key={label} className="card p-6">
-                <div className="flex justify-between items-baseline">
+                <div className="flex justify-between items-baseline gap-3">
                   <h3 className="font-semibold">{label}</h3>
                   <span className="text-sm text-muted num">{rec?.apps ?? 0} appearances</span>
                 </div>
@@ -119,7 +120,7 @@ export default function ProfileView({ p }: { p: Profile }) {
           <div>
             <SectionTitle title="Frequent opposing counsel" sub="Lead, senior and law-officer counsel on the other side of a scored judgment." />
             {p.opponents.length ? (
-              <div className="card overflow-hidden">
+              <div className="card scroll-x">
                 <table className="data">
                   <thead><tr><th>Advocate</th><th className="r">Judgments</th><th className="r">Outcomes for {p.name.split(" ").slice(-1)[0]}</th><th /></tr></thead>
                   <tbody>
@@ -197,20 +198,22 @@ function YearBars({ data }: { data: Record<string, Rec> }) {
   const max = Math.max(...years.map((y) => data[y].apps));
   return (
     <div className="card p-6">
-      <div className="flex items-end gap-3 h-44">
-        {years.map((y) => {
+      <div className={`flex items-end h-44 ${years.length > 16 ? "gap-px" : "gap-3"}`}>
+        {years.map((y, i) => {
           const r = data[y];
           const h = (n: number) => `${(n / max) * 100}%`;
           return (
-            <div key={y} className="flex-1 max-w-14 h-full flex flex-col justify-end" title={`${y}: ${r.apps} appearances (${r.w} favourable, ${r.l} unfavourable, ${r.p} partly)`}>
-              <div className="num text-[11px] text-center text-muted mb-1">{r.apps}</div>
+            <div key={y} className="flex-1 min-w-0 max-w-14 h-full flex flex-col justify-end" title={`${y}: ${r.apps} appearances (${r.w} favourable, ${r.l} unfavourable, ${r.p} partly)`}>
+              {years.length <= 16 && <div className="num text-[11px] text-center text-muted mb-1">{r.apps}</div>}
               <div className="flex flex-col-reverse rounded-sm overflow-hidden" style={{ height: h(r.apps) }}>
                 <div style={{ height: `${(r.w / r.apps) * 100}%`, background: "var(--pos)" }} />
                 <div style={{ height: `${(r.p / r.apps) * 100}%`, background: "var(--mid)" }} />
                 <div style={{ height: `${(r.l / r.apps) * 100}%`, background: "var(--neg)" }} />
                 <div style={{ height: `${(r.other / r.apps) * 100}%`, background: "#cfd5de" }} />
               </div>
-              <div className="num text-xs text-muted text-center mt-1.5">{y}</div>
+              <div className="num text-[11px] text-muted text-center mt-1.5 h-4 overflow-visible whitespace-nowrap">
+                {years.length <= 16 || i === 0 || i === years.length - 1 || Number(y) % 10 === 0 ? y : ""}
+              </div>
             </div>
           );
         })}
@@ -224,4 +227,29 @@ function YearBars({ data }: { data: Record<string, Rec> }) {
 
 function Legend({ c, l }: { c: string; l: string }) {
   return <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: c }} />{l}</span>;
+}
+
+const TICK: Record<string, string> = { W: "var(--pos)", L: "var(--neg)", D: "var(--mid)", "-": "var(--none)" };
+
+/** One line per judgment, oldest to newest: the whole record at a glance. */
+function Docket({ cases }: { cases: Profile["cases"] }) {
+  if (cases.length < 3) return null;
+  const rows = [...cases].sort((a, b) => a.d.localeCompare(b.d));
+  const n = rows.length;
+  return (
+    <figure className="mt-8">
+      <svg viewBox={`0 0 ${n} 10`} preserveAspectRatio="none" className="w-full h-8 block" role="img"
+        aria-label={`${n} judgments from ${rows[0].d.slice(0, 4)} to ${rows[n - 1].d.slice(0, 4)}, coloured by outcome`} shapeRendering="crispEdges">
+        {rows.map((c, i) => <rect key={c.id + i} x={i} y={0} width={n > 400 ? 1 : 0.8} height={10} fill={TICK[c.r] ?? TICK["-"]}><title>{`${c.d}: ${c.t}`}</title></rect>)}
+      </svg>
+      <figcaption className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-xs text-muted mt-2">
+        <span className="num">{rows[0].d.slice(0, 4)}</span>
+        <span className="flex flex-wrap gap-x-4 gap-y-1">
+          <span>Each line is one judgment, oldest to newest:</span>
+          <Legend c="var(--pos)" l="favourable" /><Legend c="var(--mid)" l="partly" /><Legend c="var(--neg)" l="unfavourable" /><Legend c="var(--none)" l="not scored" />
+        </span>
+        <span className="num">{rows[n - 1].d.slice(0, 4)}</span>
+      </figcaption>
+    </figure>
+  );
 }

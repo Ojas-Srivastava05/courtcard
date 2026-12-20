@@ -43,6 +43,7 @@ export default function HcCounsel() {
       </div>
       <p className="text-xs text-muted mt-3">Only cases whose final disposal says allowed, dismissed or partly allowed are scored, and only when the advocate&rsquo;s side is printed. Interim orders and &ldquo;disposed of&rdquo; matters are counted as cases but not scored.</p>
 
+      <HcDocket cases={p.cases} />
       <section className="grid lg:grid-cols-2 gap-10 mt-12">
         <div>
           <SectionTitle title="Most frequent opponents" sub="Counsel for the other side in the same cases." />
@@ -57,7 +58,7 @@ export default function HcCounsel() {
       <section className="mt-12">
         <SectionTitle title="Cases" sub={`Newest first${p.cases.length < a.apps ? `, latest ${p.cases.length} of ${a.apps}` : ""}.`} />
         <div className="card overflow-x-auto">
-          <table className="tbl">
+          <table className="data">
             <thead><tr><th>Latest order</th><th>Case</th><th>Side</th><th>Disposal</th><th>For this side</th></tr></thead>
             <tbody>
               {p.cases.map((c) => {
@@ -92,5 +93,30 @@ function Peers({ rows }: { rows: { slug: string; name: string; apps: number; n: 
         </li>
       ))}
     </ul>
+  );
+}
+
+const HC_TICK = { fav: "var(--pos)", unf: "var(--neg)", part: "var(--mid)" } as const;
+
+/** One line per case, oldest to newest, coloured by the outcome for this advocate's side. */
+function HcDocket({ cases }: { cases: { cnr: string; d: string | null; t: string; o: string | null; side: string }[] }) {
+  const rows = cases.filter((c) => c.d).sort((a, b) => (a.d! < b.d! ? -1 : 1));
+  if (rows.length < 3) return null;
+  const n = rows.length;
+  return (
+    <figure className="mt-8">
+      <svg viewBox={`0 0 ${n} 10`} preserveAspectRatio="none" className="w-full h-8 block" role="img" shapeRendering="crispEdges"
+        aria-label={`${n} cases from ${rows[0].d!.slice(0, 4)} to ${rows[n - 1].d!.slice(0, 4)}, coloured by outcome`}>
+        {rows.map((c, i) => {
+          const f = forSide(c.o, c.side);
+          return <rect key={c.cnr} x={i} y={0} width={n > 400 ? 1 : 0.8} height={10} fill={f ? HC_TICK[f] : "var(--none)"}><title>{`${c.d}: ${c.t}`}</title></rect>;
+        })}
+      </svg>
+      <figcaption className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-xs text-muted mt-2">
+        <span className="num">{fmtDate(rows[0].d!)}</span>
+        <span>Each line is one case, oldest to newest: green favourable, amber partly, red unfavourable, grey not scored or side not stated</span>
+        <span className="num">{fmtDate(rows[n - 1].d!)}</span>
+      </figcaption>
+    </figure>
   );
 }

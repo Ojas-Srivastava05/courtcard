@@ -23,6 +23,7 @@ export type HcCase = {
   case: { cnr: string; court: string; bench: string; decided: string | null; first_order: string | null; orders: number; title: string; judge: string; disposal: string; outcome: string | null };
   court: HcCourt;
   counsel: { slug: string; name: string; side: string; apps: number }[];
+  pdf: { archive: string; off: number; len: number } | null;
 } | null;
 
 export const SIDE_LABEL: Record<string, string> = { p: "Petitioner / appellant side", r: "Respondent side", u: "Side not stated" };
@@ -33,4 +34,15 @@ export function forSide(o: string | null, side: string): "fav" | "unf" | "part" 
   if (!o || side === "u") return null;
   if (o === "h") return "part";
   return o === side ? "fav" : "unf";
+}
+
+/** The open dataset keeps each order PDF inside a tar archive on S3, which allows ranged reads from any site. */
+export const HC_BUCKET = "https://indian-high-court-judgments.s3.amazonaws.com/data/tar/";
+export async function fetchOrderPdf(pdf: { archive: string; off: number; len: number }): Promise<Blob> {
+  const r = await fetch(HC_BUCKET + pdf.archive, { headers: { Range: `bytes=${pdf.off}-${pdf.off + pdf.len - 1}` } });
+  if (r.status !== 206 && r.status !== 200) throw new Error(`order: ${r.status}`);
+  const b = await r.arrayBuffer();
+  const head = new TextDecoder().decode(new Uint8Array(b.slice(0, 5)));
+  if (head !== "%PDF-") throw new Error("the archive has changed since this case was read");
+  return new Blob([b], { type: "application/pdf" });
 }

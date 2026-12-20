@@ -5,7 +5,7 @@ name: Load High Court orders
 
 on:
   schedule:
-    - cron: "7 16 * * *"       # 21:37 IST; the site update runs later the same night
+    - cron: "30 19 * * *"      # 01:00 IST, outside evening traffic; the site update follows at 02:47 IST
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
       - run: pip install -r pipeline/requirements.txt
       - id: p
         env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
-        run: python pipeline/hc_load.py plan --years $(seq $(date +%Y) -1 2010) --max-gb 150 --jobs 12
+        run: python pipeline/hc_load.py plan --years $(seq $(date +%Y) -1 2010) --max-gb 150 --jobs 4
 
   hc-load:
     needs: hc-plan
@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 4
       matrix:
         archives: ${{ fromJson(needs.hc-plan.outputs.jobs) }}
     steps:

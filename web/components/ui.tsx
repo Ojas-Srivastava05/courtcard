@@ -91,9 +91,9 @@ export function RankTable({ rows, compact = false }: { rows: IndexRow[]; compact
 
 export function Metric({ label, value, sub, cls = "" }: { label: string; value: React.ReactNode; sub?: React.ReactNode; cls?: string }) {
   return (
-    <div className="card px-5 py-4">
+    <div className="card px-4 sm:px-5 py-4 min-w-0">
       <div className="eyebrow">{label}</div>
-      <div className={`serif num text-3xl font-semibold mt-1 ${cls}`}>{value}</div>
+      <div className={`serif num text-2xl sm:text-[1.75rem] leading-tight font-semibold mt-1 break-words ${cls}`}>{value}</div>
       {sub && <div className="text-xs text-muted mt-1">{sub}</div>}
     </div>
   );
@@ -101,9 +101,9 @@ export function Metric({ label, value, sub, cls = "" }: { label: string; value: 
 
 export function SectionTitle({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-4 mb-4">
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 mb-4">
       <div>
-        <h2 className="serif text-2xl font-semibold">{title}</h2>
+        <h2 className="serif text-xl sm:text-2xl font-semibold">{title}</h2>
         {sub && <p className="text-sm text-muted mt-1">{sub}</p>}
       </div>
       {right}

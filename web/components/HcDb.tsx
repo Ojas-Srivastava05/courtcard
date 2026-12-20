@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { asset } from "@/lib/links";
+import { useEffect, useState } from "react";
+import { rpc } from "@/lib/db";
 import { pct } from "@/lib/fmt";
 import Avatar from "@/components/Avatar";
 
-// [slug, name, court, apps, w, l, p, first_year, last_year]
-type Row = [string, string, string, number, number, number, number, number, number];
+type Row = { slug: string; name: string; court: string; apps: number; w: number; l: number; p: number; first_year: number; last_year: number };
 type Court = { code: string; name: string; slug: string; cases: number; advocates: number; from: number | null; to: number | null };
 
 /** "High Court for State of Telangana" / "PATNA HIGH COURT" -> "Telangana" / "Patna" */
@@ -18,56 +17,74 @@ export function courtShort(n: string) {
 
 export default function HcDb({ courts }: { courts: Court[] }) {
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [court, setCourt] = useState("all");
+  const [err, setErr] = useState(false);
+  const [court, setCourt] = useState("");
   const [q, setQ] = useState("");
-  useEffect(() => { fetch(asset("/data/hcdb/index.json")).then((r) => (r.ok ? r.json() : [])).then(setRows).catch(() => setRows([])); }, []);
   const name = Object.fromEntries(courts.map((c) => [c.code, courtShort(c.name)]));
-  const shown = useMemo(() => {
-    if (!rows) return [];
-    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return rows.filter((r) => (court === "all" || r[2] === court) && terms.every((t) => r[1].toLowerCase().includes(t))).slice(0, 100);
-  }, [rows, court, q]);
-  const live = courts.filter((c) => c.cases > 0);
+  const live = courts.filter((c) => c.cases > 0).sort((a, b) => name[a.code].localeCompare(name[b.code]));
+
+  // Search runs in the database (a few kilobytes per query) instead of downloading every name.
+  useEffect(() => {
+    let stop = false;
+    const t = setTimeout(() => {
+      rpc<Row[]>("hc_search", { p_q: q.trim(), p_court: court || null, p_limit: 50 })
+        .then((d) => { if (!stop) { setRows(d); setErr(false); } })
+        .catch(() => { if (!stop) setErr(true); });
+    }, q ? 250 : 0);
+    return () => { stop = true; clearTimeout(t); };
+  }, [q, court]);
+
   return (
-    <div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        {live.map((c) => (
-          <button key={c.code} onClick={() => setCourt(court === c.code ? "all" : c.code)}
-            className={`card px-4 py-3 text-left transition hover:border-accent ${court === c.code ? "border-accent!" : ""}`}>
-            <div className="eyebrow">{name[c.code]}</div>
-            <div className="serif num text-xl font-semibold mt-0.5">{c.cases.toLocaleString("en-IN")}</div>
-            <div className="text-xs text-muted">cases · {c.advocates.toLocaleString("en-IN")} advocates · {c.from === c.to ? c.from : `${c.from}–${c.to}`}</div>
-          </button>
-        ))}
+    <div className="grid lg:grid-cols-[15rem_1fr] gap-8 items-start">
+      <nav aria-label="High Courts" className="card text-sm lg:sticky lg:top-20">
+        <div className="px-4 py-2.5 border-b rule text-muted text-[13px]">Filter by court</div>
+        <ul className="max-h-[22rem] lg:max-h-[70vh] overflow-y-auto py-1">
+          <li><CourtBtn on={!court} onClick={() => setCourt("")} label="All High Courts" n={live.reduce((s, c) => s + c.cases, 0)} /></li>
+          {live.map((c) => (
+            <li key={c.code}><CourtBtn on={court === c.code} onClick={() => setCourt(court === c.code ? "" : c.code)} label={name[c.code]} n={c.cases}
+              title={`${c.cases.toLocaleString("en-IN")} cases, ${c.advocates.toLocaleString("en-IN")} advocates, ${c.from === c.to ? c.from : `${c.from}–${c.to}`}`} /></li>
+          ))}
+        </ul>
+      </nav>
+      <div className="min-w-0">
+        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={court ? `Search advocates in ${name[court]}` : "Search an advocate in any High Court"}
+          className="border rule px-3 h-10 text-sm w-full sm:w-96 bg-panel" aria-label="Search High Court advocates" />
+        <p className="text-sm text-muted mt-3 mb-3" aria-live="polite">
+          {err ? "The case database did not respond. Try again in a moment." : !rows ? "Loading…" : q ? `${rows.length === 50 ? "First 50" : rows.length} matches, most cases first` : `Most cases${court ? ` in ${name[court]}` : ""}`}
+        </p>
+        {rows && rows.length > 0 && (
+          <div className="card scroll-x">
+            <table className="data">
+              <thead><tr><th>Advocate</th>{!court && <th>Court</th>}<th className="r">Cases</th><th className="r" title="Favourable / unfavourable / partly">Outcomes</th><th className="r">Success</th><th className="r">Years</th></tr></thead>
+              <tbody>
+                {rows.map((r) => {
+                  const s = r.w + r.l + r.p;
+                  return (
+                    <tr key={r.slug}>
+                      <td><span className="inline-flex items-center gap-2.5"><Avatar name={r.name} size={28} /><Link className="link font-medium" href={`/high-courts/counsel/?id=${r.slug}`}>{r.name}</Link></span></td>
+                      {!court && <td className="text-muted whitespace-nowrap">{name[r.court]}</td>}
+                      <td className="r num">{r.apps.toLocaleString("en-IN")}</td>
+                      <td className="r num whitespace-nowrap"><span className="text-pos">{r.w}</span> / <span className="text-neg">{r.l}</span> / <span className="text-mid">{r.p}</span></td>
+                      <td className="r num">{s >= 5 ? pct((r.w + r.p / 2) / s) : "–"}</td>
+                      <td className="r num text-muted whitespace-nowrap">{r.first_year === r.last_year ? r.first_year : `${r.first_year}–${r.last_year}`}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {rows && rows.length === 0 && <p className="text-sm text-muted">No advocate with that name{court ? ` in ${name[court]}` : ""}. Try a surname only.</p>}
       </div>
-      <div className="flex flex-wrap gap-3 mb-4 items-center">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search an advocate in any High Court"
-          className="border rule rounded-md px-3 py-2 text-sm w-80 bg-panel" aria-label="Search High Court advocates" />
-        {court !== "all" && <button className="badge badge-accent cursor-pointer" onClick={() => setCourt("all")}>{name[court]} ✕</button>}
-      </div>
-      {!rows ? <p className="text-muted text-sm">Loading…</p> : (
-        <div className="card overflow-x-auto">
-          <table className="tbl">
-            <thead><tr><th>Advocate</th><th>High Court</th><th className="r">Cases</th><th className="r">Outcomes</th><th className="r">Success</th><th className="r">Years</th></tr></thead>
-            <tbody>
-              {shown.map((r) => {
-                const s = r[4] + r[5] + r[6];
-                return (
-                  <tr key={r[0]}>
-                    <td><span className="inline-flex items-center gap-3"><Avatar name={r[1]} size={30} /><Link className="link font-medium" href={`/high-courts/counsel/?id=${r[0]}`}>{r[1]}</Link></span></td>
-                    <td className="text-sm text-muted">{name[r[2]]}</td>
-                    <td className="r num">{r[3]}</td>
-                    <td className="r num whitespace-nowrap"><span className="text-pos">{r[4]}</span> / <span className="text-neg">{r[5]}</span> / <span className="text-mid">{r[6]}</span></td>
-                    <td className="r num">{s >= 5 ? pct((r[4] + r[6] / 2) / s) : "–"}</td>
-                    <td className="r num text-muted">{r[7] === r[8] ? r[7] : `${r[7]}–${r[8]}`}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {shown.length === 0 && <p className="text-sm text-muted p-4">No advocate found.</p>}
-        </div>
-      )}
     </div>
+  );
+}
+
+function CourtBtn({ on, onClick, label, n, title }: { on: boolean; onClick: () => void; label: string; n: number; title?: string }) {
+  return (
+    <button onClick={onClick} title={title} aria-pressed={on}
+      className={`w-full flex justify-between gap-3 px-4 py-1.5 text-left hover:bg-panel-2 ${on ? "text-accent font-medium bg-[var(--accent-wash)]" : "text-ink-2"}`}>
+      <span className="truncate">{label}</span><span className="num text-muted text-[13px]">{n.toLocaleString("en-IN")}</span>
+    </button>
   );
 }

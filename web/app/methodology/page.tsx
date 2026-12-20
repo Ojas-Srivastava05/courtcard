@@ -57,10 +57,12 @@ export default function Methodology() {
         paragraph are checked. Allowed = favourable to the appellant/petitioner side; dismissed = favourable to the respondent side; partly allowed =
         half each. Remands, directions, references and unclear results count as appearances only.
       </p>
-      <table className="data my-4">
+      <div className="scroll-x my-4 card">
+      <table className="data">
         <thead><tr><th>Outcome</th><th className="r">Judgments</th></tr></thead>
         <tbody>{Object.entries(s.outcomes).map(([k, v]) => <tr key={k}><td>{OUTCOME_LABEL[k] ?? k}</td><td className="r num">{v}</td></tr>)}</tbody>
       </table>
+      </div>
 
       <H>4. Baseline</H>
       <p>
@@ -68,7 +70,8 @@ export default function Methodology() {
         scored judgments. Each outcome is therefore compared with the favourable rate usually obtained <b>by the same side in the same jurisdiction</b>, counted once
         per judgment (not once per lawyer), and smoothed toward the overall side average with 20 notional judgments:
       </p>
-      <table className="data my-4">
+      <div className="scroll-x my-4 card">
+      <table className="data">
         <thead><tr><th>Side</th><th>Jurisdiction</th><th className="r">Baseline favourable rate</th><th className="r">Judgments</th></tr></thead>
         <tbody>
           {base.map(([k, [p, n]]) => {
@@ -77,6 +80,7 @@ export default function Methodology() {
           })}
         </tbody>
       </table>
+      </div>
 
       <H>5. Relative to baseline</H>
       <p>

@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Source_Serif_4, Inter } from "next/font/google";
+import { IBM_Plex_Serif, IBM_Plex_Sans } from "next/font/google";
 import Search from "@/components/Search";
 import "./globals.css";
 import summary from "@/data/summary.json";
 import hcSummary from "@/data/hc_summary.json";
 
-const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], weight: ["500", "600", "700"] });
-const body = Inter({ variable: "--font-body", subsets: ["latin"] });
+const serif = IBM_Plex_Serif({ variable: "--font-serif", subsets: ["latin"], weight: ["500", "600"], display: "swap" });
+const body = IBM_Plex_Sans({ variable: "--font-body", subsets: ["latin"], weight: ["400", "500", "600"], display: "swap" });
+
+const NAV: [string, string][] = [
+  ["/rankings/", "Rankings"], ["/judgments/", "Judgments"], ["/high-courts/", "High Courts"],
+  ["/insights/", "Insights"], ["/compare/", "Compare"], ["/methodology/", "Methodology"], ["/about/", "About"],
+];
 
 export const metadata: Metadata = {
   title: { default: "Courtcard: Supreme Court of India Advocate Records", template: "%s | Courtcard" },
@@ -23,43 +28,27 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${serif.variable} ${body.variable} antialiased`}>
       <body className="min-h-screen flex flex-col">
-        <div className="bg-accent text-white/85 text-xs">
-          <div className="max-w-6xl mx-auto px-5 py-1.5 flex justify-between">
-            <span>Supreme Court of India 1950–today · High Courts</span>
-            <span className="hidden sm:inline">An independent public-record database</span>
-          </div>
-        </div>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 btn">Skip to content</a>
         <header className="bg-panel border-b rule sticky top-0 z-20">
-          <div className="max-w-6xl mx-auto px-5 h-16 flex items-center gap-8">
-            <Link href="/" className="flex items-baseline gap-2">
-              <span className="serif text-2xl font-bold tracking-tight text-ink">Courtcard</span>
+          <div className="max-w-6xl mx-auto px-4 sm:px-5 h-14 flex items-center gap-4 lg:gap-7">
+            <Link href="/" className="shrink-0 flex items-center gap-2" aria-label="Courtcard home">
+              <span aria-hidden className="w-6 h-6 rounded-[2px] bg-accent text-white grid place-items-center serif text-sm font-semibold">C</span>
+              <span className="serif text-[1.35rem] font-semibold tracking-tight text-ink">Courtcard</span>
             </Link>
-            <nav className="hidden md:flex gap-6 text-sm font-medium text-ink-2">
-              <Link href="/rankings/" className="hover:text-accent">Rankings</Link>
-              <Link href="/judgments/" className="hover:text-accent">Judgments</Link>
-              <Link href="/high-courts/" className="hover:text-accent">High Courts</Link>
-              <Link href="/insights/" className="hover:text-accent">Insights</Link>
-              <Link href="/compare/" className="hover:text-accent">Compare advocates</Link>
-              <Link href="/methodology/" className="hover:text-accent">Methodology</Link>
-              <Link href="/about/" className="hover:text-accent">About</Link>
+            <nav className="hidden lg:flex gap-5 text-sm text-ink-2" aria-label="Main">
+              {NAV.map(([h, l]) => <Link key={h} href={h} className="hover:text-accent py-4">{l}</Link>)}
             </nav>
-            <div className="ml-auto w-full max-w-xs">
+            <div className="ml-auto flex-1 min-w-0 max-w-xs">
               <Search />
             </div>
           </div>
-          <nav className="md:hidden border-t rule flex gap-5 px-5 h-10 items-center text-sm font-medium text-ink-2 overflow-x-auto whitespace-nowrap">
-            <Link href="/rankings/">Rankings</Link>
-            <Link href="/judgments/">Judgments</Link>
-            <Link href="/high-courts/">High Courts</Link>
-            <Link href="/insights/">Insights</Link>
-            <Link href="/compare/">Compare</Link>
-            <Link href="/methodology/">Methodology</Link>
-            <Link href="/about/">About</Link>
+          <nav className="lg:hidden border-t rule flex gap-5 px-4 sm:px-5 h-10 items-center text-sm text-ink-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none]" aria-label="Main">
+            {NAV.map(([h, l]) => <Link key={h} href={h} className="hover:text-accent">{l}</Link>)}
           </nav>
         </header>
-        <main className="flex-1">{children}</main>
-        <footer className="border-t rule mt-20 bg-panel">
-          <div className="max-w-6xl mx-auto px-5 py-10 text-xs text-muted grid gap-6 md:grid-cols-3">
+        <main id="main" className="flex-1 min-w-0">{children}</main>
+        <footer className="border-t rule mt-16 bg-panel">
+          <div className="max-w-6xl mx-auto px-4 sm:px-5 py-10 text-[13px] text-muted grid gap-8 md:grid-cols-3">
             <div>
               <div className="serif text-lg font-semibold text-ink mb-2">Courtcard</div>
               <p>

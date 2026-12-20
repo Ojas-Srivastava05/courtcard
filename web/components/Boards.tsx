@@ -2,18 +2,29 @@
 
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { IndexRow } from "@/lib/data";
+import { decode, type RankRow } from "@/lib/rank";
+import { asset } from "@/lib/links";
 import { pct, pts, ptsClass } from "@/lib/fmt";
 import { profileHref } from "@/lib/links";
 
 type Sort = "wae" | "apps" | "wins" | "win";
 
-export default function Boards({ rows, areas, minDefault, minArea }: {
-  rows: IndexRow[]; areas: string[]; minDefault: number; minArea: number;
+let cache: RankRow[] | null = null;
+
+export default function Boards({ initial, initialCount, areas, minDefault, minArea }: {
+  initial: RankRow[]; initialCount: number; areas: string[]; minDefault: number; minArea: number;
 }) {
   const sp = useSearchParams();
+  const [all, setAll] = useState<RankRow[] | null>(cache);
+  useEffect(() => {
+    if (all) return;
+    const go = () => fetch(asset("/data/rank.json")).then((r) => r.json()).then((d) => { cache = decode(d); setAll(cache); });
+    const w = window as Window & { requestIdleCallback?: (f: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(go); else setTimeout(go, 300);
+  }, [all]);
+  const rows = all ?? initial;
   const [area, setArea] = useState(sp.get("area") ?? "");
   const [sort, setSort] = useState<Sort>((sp.get("sort") as Sort) ?? "wae");
   const [senior, setSenior] = useState(sp.get("senior") === "1");
@@ -22,7 +33,9 @@ export default function Boards({ rows, areas, minDefault, minArea }: {
   const [arguedOnly, setArguedOnly] = useState(sp.get("argued") === "1");
   const [min, setMin] = useState(minDefault);
   const [limit, setLimit] = useState(100);
-  const maxYear = Math.max(...rows.map((r) => r.last));
+  const maxYear = useMemo(() => Math.max(...rows.map((r) => r.last)), [rows]);
+  const isDefault = !area && sort === "wae" && !senior && !hideGovt && !active && !arguedOnly && min === minDefault;
+  const waiting = !all && !isDefault;
 
   const view = useMemo(() => {
     const out = rows
@@ -47,7 +60,7 @@ export default function Boards({ rows, areas, minDefault, minArea }: {
     <div className="mt-8">
       <div className="card p-4 flex flex-wrap gap-x-6 gap-y-3 items-end text-sm">
         <label className="grid gap-1"><span className="eyebrow">Subject area</span>
-          <select value={area} disabled={arguedOnly} onChange={(e) => setArea(e.target.value)} className="h-9 px-2 min-w-48 disabled:opacity-50">
+          <select value={area} disabled={arguedOnly} onChange={(e) => setArea(e.target.value)} className="h-9 px-2 w-full sm:w-auto sm:min-w-48 disabled:opacity-50">
             <option value="">All subject areas</option>
             {areas.map((a) => <option key={a}>{a}</option>)}
           </select>
@@ -69,12 +82,12 @@ export default function Boards({ rows, areas, minDefault, minArea }: {
           <Toggle on={active} set={setActive} label={`Active since ${maxYear - 1}`} />
           <Toggle on={arguedOnly} set={(v) => { setArguedOnly(v); if (v) setArea(""); }} label="Only judgments where named as arguing" />
         </div>
-        <span className="ml-auto text-muted self-center">{view.length.toLocaleString("en-IN")} advocates</span>
+        <span className="ml-auto text-muted self-center num">{waiting ? "Loading…" : `${(all ? view.length : initialCount).toLocaleString("en-IN")} advocates`}</span>
       </div>
       {sort === "win" && (
         <p className="text-mid text-xs mt-3">The unadjusted success rate mainly reflects the side an advocate usually represents. Interpret with care.</p>
       )}
-      <div className="card overflow-x-auto mt-4">
+      <div className={`card scroll-x mt-4 transition-opacity ${waiting ? "opacity-50" : ""}`}>
         <table className="data">
           <thead>
             <tr>
@@ -93,7 +106,7 @@ export default function Boards({ rows, areas, minDefault, minArea }: {
                   <span className="inline-flex gap-1.5 ml-2 align-middle">
                     {r.senior && <span className="badge badge-accent">Senior Advocate</span>}
                     {r.govt && <span className="badge">Government counsel</span>}
-                    {r.tags.some((t) => t.startsWith("Common")) && <span className="badge badge-warn" title="Common name: may combine several advocates">Common name</span>}
+                    {r.common && <span className="badge badge-warn" title="Common name: may combine several advocates">Common name</span>}
                   </span>
                 </td>
                 <td className="r num">{r.apps}</td>
@@ -109,10 +122,10 @@ export default function Boards({ rows, areas, minDefault, minArea }: {
           </tbody>
         </table>
       </div>
-      {view.length > limit && (
-        <button onClick={() => setLimit((l) => l + 200)} className="btn mt-4">Show more</button>
+      {(all ? view.length : initialCount) > limit && (
+        <button onClick={() => setLimit((l) => l + 200)} disabled={!all} className="btn mt-4 disabled:opacity-50">{all ? "Show more" : "Loading the full list…"}</button>
       )}
-      {view.length === 0 && <p className="text-muted mt-6">No advocates meet these filters. Try a lower minimum.</p>}
+      {all && view.length === 0 && <p className="text-muted mt-6">No advocates meet these filters. Try a lower minimum.</p>}
     </div>
   );
 }
