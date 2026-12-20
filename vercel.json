@@ -4,9 +4,13 @@
   "installCommand": "echo skip",
   "buildCommand": "mkdir -p .vercel-out && echo 'This deployment proxies the site built nightly by GitHub Actions.' > .vercel-out/_proxy.txt",
   "outputDirectory": ".vercel-out",
+  "trailingSlash": true,
   "redirects": [{ "source": "/", "destination": "/courtcard/", "permanent": false }],
   "rewrites": [
+    { "source": "/courtcard/", "destination": "https://ojas-srivastava05.github.io/courtcard/index.html" },
+    { "source": "/courtcard/:path*/", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*/index.html" },
     { "source": "/courtcard/:path*", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*" },
+    { "source": "/:path*/", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*/index.html" },
     { "source": "/:path*", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*" }
   ]
 }
