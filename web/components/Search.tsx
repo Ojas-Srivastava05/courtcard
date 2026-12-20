@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Avatar from "@/components/Avatar";
 import { profileHref , asset } from "@/lib/links";
 
-type Row = [string, string, number];
+type Row = [string, string, number, string?];
 
 let cache: Row[] | null = null;
 
@@ -68,9 +69,9 @@ export default function Search({ placeholder = "Find an advocate…", autoFocus 
               <button
                 onMouseEnter={() => setHi(i)}
                 onClick={() => pick(r)}
-                className={`w-full text-left px-3 py-2 text-sm flex justify-between gap-3 ${i === hi ? "bg-panel-2 text-accent" : ""}`}
+                className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-3 ${i === hi ? "bg-panel-2 text-accent" : ""}`}
               >
-                <span>{r[1]}</span>
+                <span className="inline-flex items-center gap-2.5"><Avatar name={r[1]} photo={r[3]} size={24} />{r[1]}</span>
                 <span className="text-muted num">{r[2]} appearances</span>
               </button>
             </li>

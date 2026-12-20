@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { asset } from "@/lib/links";
 import { fmtDate, pct, pts, ptsClass } from "@/lib/fmt";
 import { BaselineBar, Metric } from "@/components/ui";
+import Avatar from "@/components/Avatar";
 import type { Rec } from "@/lib/data";
 
 type HcRec = Rec & { type?: string };
@@ -33,7 +34,7 @@ export default function HcProfile() {
     <div className="max-w-6xl mx-auto px-5 py-10">
       <Link href="/high-courts/" className="text-sm link">← High Courts</Link>
       <div className="eyebrow mt-4">{p.court}</div>
-      <h1 className="serif text-4xl font-semibold mt-1">{p.name}</h1>
+      <h1 className="serif text-4xl font-semibold mt-1 flex items-center gap-4"><Avatar name={p.name} size={72} />{p.name}</h1>
       <p className="text-sm text-muted mt-2">
         {p.first_year}–{p.last_year} · benches: {p.benches.map(([b, n]) => `${b} (${n})`).join(", ")}
         {p.variants.length > 1 && <> · also recorded as {p.variants.slice(1).join(", ")}</>}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { IndexRow, Rec } from "@/lib/data";
 import { pct, pts, ptsClass } from "@/lib/fmt";
 import { profileHref } from "@/lib/links";
+import Avatar from "@/components/Avatar";
 
 /** Success rate vs baseline: filled bar = actual, tick = baseline, band = 90% interval. */
 export function BaselineBar({ rec, color = "var(--accent)" }: { rec: Rec; color?: string }) {
@@ -69,8 +70,13 @@ export function RankTable({ rows, compact = false }: { rows: IndexRow[]; compact
           <tr key={r.slug}>
             <td className="num text-muted">{i + 1}</td>
             <td>
-              <Link href={profileHref(r.slug, r.apps)} className="link font-medium">{r.name}</Link>
-              {r.senior && <span className="badge badge-accent ml-2">Senior Advocate</span>}
+              <span className="inline-flex items-center gap-3">
+                <Avatar name={r.name} photo={r.photo} size={32} />
+                <span>
+                  <Link href={profileHref(r.slug, r.apps)} className="link font-medium">{r.name}</Link>
+                  {r.senior && <span className="badge badge-accent ml-2">Senior Advocate</span>}
+                </span>
+              </span>
             </td>
             <td className="r num">{r.apps}</td>
             {!compact && <td className="r num">{r.n}</td>}

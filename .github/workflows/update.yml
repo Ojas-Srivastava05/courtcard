@@ -104,6 +104,13 @@ jobs:
           restore-keys: hc-
       - name: High Courts (download changed files, build)
         run: python pipeline/hc.py
+      - uses: actions/cache@v4
+        with:
+          path: data/wd
+          key: wd-${{ github.run_id }}
+          restore-keys: wd-
+      - name: Portraits and bios (Wikidata / Wikimedia Commons; keeps the cached copy if unreachable)
+        run: python pipeline/photos.py || echo "::warning::Wikidata unavailable, using cached portraits"
       - name: Supreme Court statistics
         run: python pipeline/build.py
       - name: Sanity gate
@@ -143,7 +150,7 @@ jobs:
       - name: Smoke test
         run: |
           sleep 20
-          for p in / /rankings/ /high-courts/ /data/search.json /data/hc/index.json; do
+          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /data/search.json /data/cases.json /data/hc/index.json /feed.xml /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); echo "$p $code"; test "$code" = 200
           done
 

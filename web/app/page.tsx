@@ -2,7 +2,10 @@ import Link from "next/link";
 import { getIndex, getSummary, ranked } from "@/lib/data";
 import { RankTable, SectionTitle } from "@/components/ui";
 import Search from "@/components/Search";
-import { pct } from "@/lib/fmt";
+import { fmtDate, OUTCOME_LABEL, pct } from "@/lib/fmt";
+import Avatar from "@/components/Avatar";
+import { profileHref } from "@/lib/links";
+import hc from "@/data/hc_summary.json";
 
 export default function Home() {
   const s = getSummary();
@@ -10,6 +13,7 @@ export default function Home() {
   const top = ranked(idx, s.min_ranked).slice(0, 10);
   const seniors = ranked(idx.filter((r) => r.senior), s.min_ranked).slice(0, 10);
   const busiest = idx.filter((r) => !r.partial_name).sort((a, b) => b.apps - a.apps).slice(0, 10);
+  const notable = idx.filter((r) => r.photo).sort((a, b) => b.apps - a.apps).slice(0, 12);
   const pet = s.side_mean.pet;
 
   return (
@@ -64,6 +68,50 @@ export default function Home() {
           <div className="h-6" />
           <SideBar label="Respondent" v={1 - pet} color="var(--respondent)" />
           <p className="text-xs text-muted mt-6">Per judgment; a partly allowed outcome counts as one half. Remands and other dispositions excluded.</p>
+        </div>
+      </section>
+
+      {/* portraits */}
+      <section className="border-y rule bg-panel">
+        <div className="max-w-6xl mx-auto px-5 py-12">
+          <SectionTitle title="Notable advocates" sub="Portraits from Wikimedia Commons, shown with their licence on each profile" right={<More href="/rankings/?sort=apps" />} />
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-5">
+            {notable.map((r) => (
+              <Link key={r.slug} href={profileHref(r.slug, r.apps)} className="group text-center">
+                <Avatar name={r.name} photo={r.photo} size={96} className="mx-auto transition group-hover:scale-105" />
+                <div className="mt-3 text-sm font-medium group-hover:text-accent leading-snug">{r.name}</div>
+                <div className="text-xs text-muted num">{r.apps} judgments · {r.first}–{r.last}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* latest + explore */}
+      <section className="max-w-6xl mx-auto px-5 py-14 grid lg:grid-cols-3 gap-10">
+        <div className="lg:col-span-2">
+          <SectionTitle title="Latest judgments" sub={`Added automatically · updated ${s.generated}`} right={<More href="/judgments/" />} />
+          <ul className="card divide-y divide-line">
+            {(s.latest ?? []).slice(0, 8).map((j) => (
+              <li key={j.id} className="px-4 py-3">
+                <Link className="link font-medium" href={`/judgment/?id=${j.id}`}>{j.t}</Link>
+                <div className="text-xs text-muted mt-1">{fmtDate(j.d)} · {j.cite} · {j.area} · {OUTCOME_LABEL[j.o] ?? j.o} · {j.n} counsel</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="grid gap-4 content-start">
+          {[
+            ["/judgments/", "Search judgments", `${s.judgments.toLocaleString("en-IN")} Supreme Court judgments since ${s.years[0]}, with counsel for every side.`],
+            ["/high-courts/", "High Courts", `${hc.cases.toLocaleString("en-IN")} High Court cases and ${hc.profiles.toLocaleString("en-IN")} advocate profiles.`],
+            ["/insights/", "Insights", "How the Court, its bar and its caseload have changed since 1950."],
+            ["/data/", "Open data", "Download the advocate statistics and judgment index for your own research."],
+          ].map(([href, title, body]) => (
+            <Link key={href} href={href} className="card p-5 hover:border-accent transition block">
+              <div className="serif text-lg font-semibold">{title} →</div>
+              <p className="text-sm text-muted mt-1">{body}</p>
+            </Link>
+          ))}
         </div>
       </section>
 

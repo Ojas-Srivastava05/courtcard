@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Profile, Rec } from "@/lib/data";
 import { BaselineBar, Metric, RecCells, RecHead, SectionTitle } from "@/components/ui";
 import CaseLog from "@/components/CaseLog";
+import Avatar, { PhotoCredit } from "@/components/Avatar";
 import { pct, pts, ptsClass } from "@/lib/fmt";
 import { profileHref } from "@/lib/links";
 
@@ -25,8 +26,18 @@ export default function ProfileView({ p }: { p: Profile }) {
             <span className="text-ink-2">{p.name}</span>
           </nav>
           <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="flex items-start gap-5 md:gap-7">
+            <div className="shrink-0">
+              <Avatar name={p.name} photo={p.person?.photo} size={112} className="shadow-sm" />
+            </div>
             <div>
               <h1 className="serif text-4xl md:text-5xl font-semibold text-ink">{p.name}</h1>
+              {p.person?.desc && (
+                <p className="text-ink-2 mt-2">
+                  {p.person.desc.charAt(0).toUpperCase() + p.person.desc.slice(1)}
+                  {p.person.wiki && <> · <a className="link" href={p.person.wiki} target="_blank" rel="noopener noreferrer">Wikipedia</a></>}
+                </p>
+              )}
               <div className="flex flex-wrap gap-2 mt-3">
                 {p.tags.map((t) => (
                   <span key={t} className={`badge ${t.startsWith("Common") || t.startsWith("Name may") ? "badge-warn" : t.includes("Senior") || t.includes("General") ? "badge-accent" : ""}`}>{t}</span>
@@ -36,6 +47,8 @@ export default function ProfileView({ p }: { p: Profile }) {
                 Appearances in reported judgments, {p.first_year === p.last_year ? p.first_year : `${p.first_year}–${p.last_year}`}
                 {p.variants.length > 1 && <> · Also printed as: {p.variants.slice(1).join("; ")}</>}
               </p>
+              <PhotoCredit photo={p.person?.photo} />
+            </div>
             </div>
             <Link href={`/compare/?a=${p.slug}`} className="btn">Compare with another advocate</Link>
           </div>
@@ -112,7 +125,7 @@ export default function ProfileView({ p }: { p: Profile }) {
                   <tbody>
                     {p.opponents.map((o) => (
                       <tr key={o.slug}>
-                        <td><Link className="link" href={profileHref(o.slug, o.apps)}>{o.name}</Link></td>
+                        <td><span className="inline-flex items-center gap-2.5"><Avatar name={o.name} photo={o.photo} size={26} /><Link className="link" href={profileHref(o.slug, o.apps)}>{o.name}</Link></span></td>
                         <td className="r num">{o.w + o.l + o.p}</td>
                         <td className="r num whitespace-nowrap"><span className="text-pos">{o.w}</span> / <span className="text-neg">{o.l}</span> / <span className="text-mid">{o.p}</span></td>
                         <td className="r"><Link className="text-xs link" href={`/compare/?a=${p.slug}&b=${o.slug}`}>Compare</Link></td>
@@ -128,8 +141,8 @@ export default function ProfileView({ p }: { p: Profile }) {
             {p.cocounsel.length ? (
               <ul className="card divide-y divide-line text-sm">
                 {p.cocounsel.map((c) => (
-                  <li key={c.slug} className="flex justify-between px-4 py-2.5">
-                    <Link className="link" href={profileHref(c.slug, c.apps)}>{c.name}</Link>
+                  <li key={c.slug} className="flex items-center justify-between px-4 py-2.5">
+                    <span className="inline-flex items-center gap-2.5"><Avatar name={c.name} photo={c.photo} size={26} /><Link className="link" href={profileHref(c.slug, c.apps)}>{c.name}</Link></span>
                     <span className="num text-muted">{c.n} judgments</span>
                   </li>
                 ))}

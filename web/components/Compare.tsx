@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { CaseRow, Profile, Rec } from "@/lib/data";
 import Search from "@/components/Search";
+import Avatar from "@/components/Avatar";
 import { profileHref, asset, pdfUrl } from "@/lib/links";
 import { fmtDate, pct, pts, ptsClass, RESULT_LABEL, SIDE_LABEL } from "@/lib/fmt";
 
@@ -130,7 +131,8 @@ function Picker({ label, p, onPick }: { label: string; p: Profile | null; onPick
       <Search placeholder="Search by name" onPick={(s) => onPick(s)} />
       {p && (
         <div className="mt-4 flex items-baseline justify-between gap-4">
-          <Link href={profileHref(p.slug, p.record.apps)} className="serif text-2xl font-semibold link">{p.name}</Link>
+          <span className="inline-flex items-center gap-3"><Avatar name={p.name} photo={p.person?.photo} size={48} />
+          <Link href={profileHref(p.slug, p.record.apps)} className="serif text-2xl font-semibold link">{p.name}</Link></span>
           <span className="text-sm text-muted num whitespace-nowrap">{p.record.apps} appearances</span>
         </div>
       )}

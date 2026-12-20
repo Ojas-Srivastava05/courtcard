@@ -14,25 +14,32 @@ export type CaseRow = {
   exp: number | null; pdf?: string; argued: boolean; inferred: boolean;
 };
 
+export type Person = {
+  wikidata: string; desc?: string | null; wiki?: string | null;
+  photo?: { src: string; page?: string; author?: string; license?: string } | null;
+};
+
 export type Profile = {
+  person?: Person | null;
   slug: string; name: string; variants: string[]; tags: string[]; record: Rec; govt_share: number;
   first_year: number; last_year: number; form: string[]; streak: string | null;
   by_area: Record<string, Rec>; by_juris: Record<string, Rec>; by_side: Record<string, Rec>;
   by_role: Record<string, Rec>; by_year: Record<string, Rec>; by_argued: Record<string, Rec>;
-  opponents: { slug: string; name: string; apps: number; w: number; l: number; p: number }[];
-  cocounsel: { slug: string; name: string; apps: number; n: number }[];
+  opponents: { slug: string; name: string; apps: number; photo?: string | null; w: number; l: number; p: number }[];
+  cocounsel: { slug: string; name: string; apps: number; photo?: string | null; n: number }[];
   cases: CaseRow[];
 };
 
 export type IndexRow = {
   slug: string; name: string; tags: string[]; apps: number; w: number; l: number; p: number; n: number;
   wae: number | null; wae_shrunk: number | null; win: number | null; ci: [number, number] | null;
-  senior: boolean; govt: boolean; partial_name: boolean; first: number; last: number;
+  senior: boolean; govt: boolean; partial_name: boolean; first: number; last: number; photo?: string | null;
   arg: { apps: number; n: number; w: number; l: number; p: number; wae_shrunk: number | null };
   areas: Record<string, { n: number; wae_shrunk: number; w: number; l: number; p: number }>;
 };
 
 export type Summary = {
+  latest?: { id: string; d: string; t: string; cite: string; o: string; area: string; n: number }[];
   generated: string; judgments: number; with_counsel: number; appearances: number;
   advocates_total: number; advocates_profiled: number; years: [number, number];
   by_year: Record<string, number>; outcomes: Record<string, number>; outcome_sources: Record<string, number>;

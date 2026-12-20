@@ -12,9 +12,12 @@ export async function generateMetadata({ params }: PageProps<"/advocates/[slug]"
   const { slug } = await params;
   const p = getProfile(slug);
   if (!p) return {};
+  const description = `${p.name}: ${p.record.apps} appearances in reported judgments of the Supreme Court of India, ${p.first_year}–${p.last_year}.`;
   return {
     title: p.name,
-    description: `${p.name}: ${p.record.apps} appearances in reported judgments of the Supreme Court of India, ${p.first_year}–${p.last_year}.`,
+    description,
+    alternates: { canonical: `/advocates/${slug}/` },
+    openGraph: { title: `${p.name} | Courtcard`, description, type: "profile", images: p.person?.photo ? [p.person.photo.src] : undefined },
   };
 }
 
@@ -22,5 +25,15 @@ export default async function AdvocatePage({ params }: PageProps<"/advocates/[sl
   const { slug } = await params;
   const p = getProfile(slug);
   if (!p) notFound();
-  return <ProfileView p={p} />;
+  const ld = {
+    "@context": "https://schema.org", "@type": "Person", name: p.name, jobTitle: "Advocate",
+    ...(p.person?.photo ? { image: p.person.photo.src } : {}),
+    ...(p.person?.wiki ? { sameAs: [p.person.wiki, `https://www.wikidata.org/wiki/${p.person.wikidata}`] } : {}),
+  };
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+      <ProfileView p={p} />
+    </>
+  );
 }

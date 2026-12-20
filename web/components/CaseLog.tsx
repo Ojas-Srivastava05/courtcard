@@ -1,5 +1,6 @@
 "use client";
 import { asset, pdfUrl } from "@/lib/links";
+import Link from "next/link";
 
 import { useEffect, useMemo, useState } from "react";
 import type { CaseRow } from "@/lib/data";
@@ -55,7 +56,8 @@ export default function CaseLog({ slug, initial, total }: { slug: string; initia
               <tr key={c.id + c.side}>
                 <td className="whitespace-nowrap text-muted num">{fmtDate(c.d)}</td>
                 <td className="min-w-80">
-                  <a href={pdfUrl(c.id)} target="_blank" rel="noopener noreferrer" className="link font-medium">{c.t}</a>
+                  <Link href={`/judgment/?id=${c.id}`} className="link font-medium">{c.t}</Link>{" "}
+                  <a href={pdfUrl(c.id)} target="_blank" rel="noopener noreferrer" className="text-xs text-muted hover:text-ink whitespace-nowrap">PDF ↗</a>
                   <div className="text-xs text-muted mt-1">
                     {[c.cite, c.nc, c.judge && `${c.judge}, J.`, c.area].filter(Boolean).join(" · ")}
                   </div>

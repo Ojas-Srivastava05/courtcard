@@ -14,3 +14,6 @@ deploy/.aws-state
 data/sample/
 data/hc/
 data/parsed/
+data/wd/
+web/public/downloads/
+web/public/feed.xml

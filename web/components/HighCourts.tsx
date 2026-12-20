@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { asset } from "@/lib/links";
+import Avatar from "@/components/Avatar";
 import { pct, pts, ptsClass } from "@/lib/fmt";
 
 // [slug, name, court, apps, w, l, p, wae_shrunk, win, last_year]
@@ -49,7 +50,7 @@ export default function HighCourts({ courts, minRanked }: { courts: Record<strin
               {shown.map((r, i) => (
                 <tr key={r[0]}>
                   <td className="num text-muted">{i + 1}</td>
-                  <td><Link className="link font-medium" href={`/high-courts/advocate/?id=${r[0]}`}>{r[1]}</Link></td>
+                  <td><span className="inline-flex items-center gap-3"><Avatar name={r[1]} size={30} /><Link className="link font-medium" href={`/high-courts/advocate/?id=${r[0]}`}>{r[1]}</Link></span></td>
                   <td className="text-sm text-muted">{courts[r[2]]?.name ?? r[2]}</td>
                   <td className="r num">{r[3]}</td>
                   <td className="r num">{r[4] + r[5] + r[6]}</td>

@@ -25,7 +25,7 @@ GOVT_RE = re.compile(
 SHRINK_K = 15        # pseudo-cases pulling a rate toward its expectation
 MIN_RANKED = 15      # decisive cases needed for a ranked "vs expected" score
 MIN_AREA_RANKED = 8
-PREBUILT = 800       # advocate pages rendered at build time
+PREBUILT = 400       # advocate pages rendered at build time
 
 
 def load_cases():
@@ -46,7 +46,13 @@ def load_cases():
 
 def apply_corrections(cases):
     cfg = json.load(open(os.path.join(ROOT, "pipeline/corrections.json")))
-    alias = {name_key(k): v for k, v in cfg.get("aliases", {}).items()}
+    alias = {}
+    # Wikidata lists the printed forms of a notable advocate's name ("U.U. Lalit", "Uday Umesh Lalit"):
+    # count them as one person. Only names that point to a single Wikidata person are used.
+    for k, e in load_wikidata().items():
+        if e.get("label") and len(e["keys"]) > 1 and not k.startswith("justice"):
+            alias[k] = e["label"]
+    alias.update({name_key(k): v for k, v in cfg.get("aliases", {}).items()})
     ignore = {name_key(n) for n in cfg.get("ignore", [])}
     for c in cases:
         out = []
@@ -65,11 +71,44 @@ MIN_SPLIT_GAP = 8
 ERA_GAP = 12   # years with no appearance after which the same name is treated as a different person
 
 
+def load_wikidata():
+    """name_key -> Wikidata person, only for names that point to exactly one person (see photos.py)."""
+    p = os.path.join(ROOT, "data/wd/wikidata.json")
+    if not os.path.exists(p):
+        return {}
+    by = collections.defaultdict(list)
+    for e in json.load(open(p)):
+        for k in e["keys"]:
+            by[k].append(e)
+    return {k: v[0] for k, v in by.items() if len(v) == 1}
+
+
+def person_fits(e, first, last):
+    """Could this Wikidata person have appeared as an advocate in every year from first to last?"""
+    if not e or not e.get("born"):
+        return False
+    if e["born"] > first - 21 or last > e["born"] + 85:
+        return False
+    if e.get("died") and e["died"] < last:
+        return False
+    judgeish = re.search(r"judge|justice|lokpal", e.get("desc") or "", re.I)
+    if judgeish and last > datetime.now().year - 2:
+        return False                           # judges stop appearing as counsel; a current namesake is someone else
+    if e.get("bench"):
+        return last <= e["bench"] + 1          # advocates stop appearing once they join the bench
+    return not judgeish
+
+
+WD = {}
+
+
 def split_eras(adv, names_seen):
     """Same normalised name, appearances decades apart -> almost certainly different people."""
     for k in list(adv):
         d = adv[k]
         apps = sorted(d["apps"], key=lambda a: a["case"]["date"])
+        if person_fits(WD.get(k), apps[0]["case"]["year"], apps[-1]["case"]["year"]):
+            continue                            # a documented single career (e.g. a break for public office)
         parts, cur = [], [apps[0]]
         for a in apps[1:]:
             if a["case"]["year"] - cur[-1]["case"]["year"] >= ERA_GAP:
@@ -155,6 +194,9 @@ def slugify(name):
 
 
 def build(min_apps):
+    global WD
+    WD = load_wikidata()
+    no_photo = {name_key(n) for n in json.load(open(os.path.join(ROOT, "pipeline/corrections.json"))).get("no_photo", [])}
     cases = load_cases()
     if not cases:
         sys.exit("no cases")
@@ -259,6 +301,19 @@ def build(min_apps):
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir, exist_ok=True)
     index = []
+    # Wikidata identity (portrait, short description) for profiles that pass the date checks
+    person_of, photo_of = {}, {}
+    for k in keys:
+        d = adv[k]
+        ys = [a["case"]["year"] for a in d["apps"]]
+        base_key = k.split("~")[0]
+        e = WD.get(base_key)
+        if e and "era" not in d and not common_name(d["name"]) and person_fits(e, min(ys), max(ys)):
+            ph = e.get("photo") if base_key not in no_photo else None
+            person_of[k] = {"wikidata": e["q"], "desc": e.get("desc"), "wiki": e.get("wiki"), "photo": ph}
+            if ph:
+                photo_of[k] = ph["src"]
+
     for k in keys:
         d = adv[k]
         apps = sorted(d["apps"], key=lambda a: a["case"]["date"])
@@ -275,10 +330,10 @@ def build(min_apps):
         form = [res_letter(a["score"]) for a in dec[-10:]]
         streak = current_streak(dec)
         opp = sorted(
-            ({"slug": slug_of[o], "name": adv[o]["name"], "apps": len(adv[o]["apps"]), "w": v[0], "l": v[1], "p": v[2]} for o, v in h2h[k].items()),
+            ({"slug": slug_of[o], "name": adv[o]["name"], "apps": len(adv[o]["apps"]), "photo": photo_of.get(o), "w": v[0], "l": v[1], "p": v[2]} for o, v in h2h[k].items()),
             key=lambda x: -(x["w"] + x["l"] + x["p"]),
         )[:12]
-        cc = [{"slug": slug_of[o], "name": adv[o]["name"], "apps": len(adv[o]["apps"]), "n": n} for o, n in cocounsel[k].most_common(8)]
+        cc = [{"slug": slug_of[o], "name": adv[o]["name"], "apps": len(adv[o]["apps"]), "photo": photo_of.get(o), "n": n} for o, n in cocounsel[k].most_common(8)]
         officer = None
         if d["officer"]:
             title, n_off = d["officer"].most_common(1)[0]
@@ -300,7 +355,9 @@ def build(min_apps):
         if "era" in d:
             tags.append(f"Same name also appears in another era: this profile covers {d['era'][0]}\u2013{d['era'][1]}")
         years = sorted({a["case"]["year"] for a in apps})
+        person = person_of.get(k)
         profile = {
+            "person": person,
             "slug": slug_of[k], "name": d["name"], "variants": [n for n, _ in names_seen[k].most_common(5)],
             "tags": tags, "record": rec, "govt_share": round(govt_share, 3),
             "first_year": years[0], "last_year": years[-1],
@@ -317,6 +374,7 @@ def build(min_apps):
             "wae": rec["wae"], "wae_shrunk": rec["wae_shrunk"], "win": rec["win"], "ci": rec["ci"],
             "senior": "Senior Advocate" in tags, "govt": "Mostly for government" in tags,
             "partial_name": "Name may be incomplete" in tags,
+            "photo": (person or {}).get("photo", {}) and person["photo"]["src"],
             "areas": {a: {"n": v["dec"], "wae_shrunk": v["wae_shrunk"], "w": v["w"], "l": v["l"], "p": v["p"]} for a, v in by_area.items() if v["dec"] >= MIN_AREA_RANKED},
             "last": profile["last_year"], "first": profile["first_year"],
             "arg": {"apps": rec_argued["apps"], "n": rec_argued["dec"], "w": rec_argued["w"], "l": rec_argued["l"], "p": rec_argued["p"], "wae_shrunk": rec_argued["wae_shrunk"]},
@@ -349,7 +407,11 @@ def build(min_apps):
     json.dump(summary, open(os.path.join(WEB, "data/summary.json"), "w"), indent=1)
     json.dump(index, open(os.path.join(WEB, "data/index.json"), "w"), separators=(",", ":"))
     # compact search index for the browser
-    json.dump([[i["slug"], i["name"], i["apps"]] for i in index], open(os.path.join(WEB, "public/data/search.json"), "w"), separators=(",", ":"))
+    json.dump([[i["slug"], i["name"], i["apps"]] + ([i["photo"]] if i.get("photo") else []) for i in index], open(os.path.join(WEB, "public/data/search.json"), "w"), separators=(",", ":"))
+    write_judgments(cases, slug_of, resolve, summary)
+    write_insights(cases, index, slug_of, resolve)
+    write_downloads(cases, index)
+
     # Pages are prebuilt only for the busiest PREBUILT advocates (keeps the static site under host limits);
     # everyone else is rendered in the browser from public/data/adv/<slug>.json.
     apps_sorted = sorted((i["apps"] for i in index), reverse=True)
@@ -405,6 +467,107 @@ COMMON_FIRST = {"rajesh", "sunil", "anil", "sanjay", "vijay", "ajay", "rakesh", 
 def common_name(name):
     t = re.sub(r"[^a-z ]", " ", name.lower()).split()
     return len(t) <= 2 and len(t) >= 1 and t[-1] in COMMON and (t[0] in COMMON_FIRST or len(t) == 1)
+
+
+SITE_URL = os.environ.get("SITE_URL", "https://ojas-srivastava05.github.io/courtcard").rstrip("/")
+
+
+def write_judgments(cases, slug_of, resolve, summary):
+    """Per-year judgment files (for /judgment/?id=), a compact search index, RSS feed and sitemap."""
+    jdir = os.path.join(WEB, "public/data/j")
+    shutil.rmtree(jdir, ignore_errors=True)
+    os.makedirs(jdir)
+    by_year = collections.defaultdict(dict)
+    search = []
+    for c in cases:
+        counsel = []
+        for a in c["counsel"]:
+            k = resolve(name_key(a["name"]), c["year"])
+            counsel.append([slug_of.get(k), a["name"], a["side"], int(bool(a["senior"])), a["officer"] or "", int(bool(a.get("argued")))])
+        by_year[c["year"]][c["id"]] = {
+            "d": c["date"], "t": c["title"], "pet": c["pet"][:200], "res": c["res"][:200], "cite": c["cite"], "nc": c["nc"],
+            "judge": c["judge"], "disp": c["disposal"], "o": c["outcome"], "area": c["area"], "juris": c["juris"], "c": counsel,
+        }
+        search.append([c["id"], c["date"], c["title"][:110], c["cite"] or c["nc"], c["outcome"], c["area"]])
+    for y, rows in by_year.items():
+        with open(os.path.join(jdir, f"{y}.json"), "w") as fh:
+            json.dump(rows, fh, separators=(",", ":"), ensure_ascii=False)
+    search.sort(key=lambda r: r[1], reverse=True)
+    json.dump(search, open(os.path.join(WEB, "public/data/cases.json"), "w"), separators=(",", ":"), ensure_ascii=False)
+    latest = [c for c in sorted(cases, key=lambda c: c["date"], reverse=True) if c["counsel"]][:12]
+    summary["latest"] = [{"id": c["id"], "d": c["date"], "t": c["title"][:120], "cite": c["cite"] or c["nc"], "o": c["outcome"],
+                          "area": c["area"], "n": len(c["counsel"])} for c in latest]
+    json.dump(summary, open(os.path.join(WEB, "data/summary.json"), "w"), indent=1)
+
+    from xml.sax.saxutils import escape
+    items = "".join(
+        f"<item><title>{escape(c['title'][:200])}</title><link>{SITE_URL}/judgment/?id={c['id']}</link>"
+        f"<guid isPermaLink=\"false\">{c['id']}</guid><pubDate>{datetime.strptime(c['date'], '%Y-%m-%d').strftime('%a, %d %b %Y 00:00:00 +0530')}</pubDate>"
+        f"<description>{escape((c['cite'] or c['nc']) + ' · ' + c['disposal'] + ' · ' + str(len(c['counsel'])) + ' counsel')}</description></item>"
+        for c in sorted(cases, key=lambda c: c["date"], reverse=True)[:50])
+    with open(os.path.join(WEB, "public/feed.xml"), "w") as fh:
+        fh.write(f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Courtcard: new Supreme Court judgments</title>'
+                 f"<link>{SITE_URL}/</link><description>Reported judgments of the Supreme Court of India, with the advocates who appeared.</description>{items}</channel></rss>")
+
+
+def write_insights(cases, index, slug_of, resolve):
+    """Year-by-year and decade-by-decade aggregates for /insights/."""
+    years = collections.defaultdict(lambda: {"n": 0, "counsel": 0, "fav": 0.0, "dec": 0, "senior": 0, "officer": 0})
+    areas = collections.defaultdict(collections.Counter)
+    for c in cases:
+        y = years[c["year"]]
+        y["n"] += 1
+        y["counsel"] += len(c["counsel"])
+        y["senior"] += any(a["senior"] for a in c["counsel"])
+        y["officer"] += any(a["officer"] for a in c["counsel"])
+        sc = side_score(c["outcome"], "pet")
+        if sc is not None:
+            y["fav"] += sc
+            y["dec"] += 1
+        areas[c["year"] // 10 * 10][c["area"]] += 1
+    by_year = [{"y": yr, "n": v["n"], "avg_counsel": round(v["counsel"] / v["n"], 2),
+                "pet_rate": round(v["fav"] / v["dec"], 3) if v["dec"] else None,
+                "senior_share": round(v["senior"] / v["n"], 3), "officer_share": round(v["officer"] / v["n"], 3)}
+               for yr, v in sorted(years.items())]
+    decades = {}
+    for dcd in sorted(areas):
+        active = [r for r in index if r["first"] <= dcd + 9 and r["last"] >= dcd]
+        decades[str(dcd)] = {"areas": dict(areas[dcd].most_common()),
+                             "advocates": len(active)}
+    # busiest advocates of each decade, by appearances in that decade
+    per = collections.defaultdict(collections.Counter)
+    for c in cases:
+        for a in c["counsel"]:
+            sl = slug_of.get(resolve(name_key(a["name"]), c["year"]))
+            if sl:
+                per[c["year"] // 10 * 10][sl] += 1
+    rows = {r["slug"]: r for r in index}
+    for dcd, cnt in per.items():
+        decades[str(dcd)]["top"] = [{"slug": sl, "name": rows[sl]["name"], "n": n, "apps": rows[sl]["apps"], "photo": rows[sl].get("photo")}
+                                    for sl, n in cnt.most_common(40) if sl in rows and not rows[sl]["partial_name"]][:8]
+    json.dump({"by_year": by_year, "decades": decades}, open(os.path.join(WEB, "data/insights.json"), "w"), separators=(",", ":"))
+
+
+def write_downloads(cases, index):
+    """CSV downloads for /open-data/ (CC BY 4.0, same as the source)."""
+    import csv
+    d = os.path.join(WEB, "public/downloads")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "advocates.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["slug", "name", "first_year", "last_year", "appearances", "favourable", "unfavourable", "partly",
+                    "success_rate", "relative_to_baseline", "senior_advocate", "mostly_government", "tags"])
+        for r in index:
+            w.writerow([r["slug"], r["name"], r["first"], r["last"], r["apps"], r["w"], r["l"], r["p"], r["win"],
+                        r["wae_shrunk"], int(r["senior"]), int(r["govt"]), "; ".join(r["tags"])])
+    with open(os.path.join(d, "judgments.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["id", "date", "title", "citation", "neutral_citation", "disposal", "outcome", "subject_area",
+                    "jurisdiction", "counsel_petitioner", "counsel_respondent", "counsel_side_not_stated", "pdf"])
+        for c in sorted(cases, key=lambda c: c["date"]):
+            side = lambda s: "; ".join(a["name"] for a in c["counsel"] if a["side"] == s)  # noqa: E731
+            w.writerow([c["id"], c["date"], c["title"], c["cite"], c["nc"], c["disposal"], c["outcome"], c["area"], c["juris"],
+                        side("pet"), side("res"), side("unk"), c["pdf"]])
 
 
 def case_row(a):
