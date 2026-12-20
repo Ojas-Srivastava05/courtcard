@@ -1,11 +1,13 @@
 # Courtcard
 
-Fight-card style records for advocates of the **Supreme Court of India**: appearances, wins, losses and
-head-to-heads, built from reported judgments and **judged against what is expected for the side argued**.
+A public-record reference of advocates before the **Supreme Court of India**: appearances, roles and case outcomes
+from reported judgments, with each outcome **measured against a baseline for the side represented**.
 
-> Raw win rates mislead: in reported judgments the appellant/petitioner side wins about two-thirds of decided
-> results. Courtcard compares every result with the usual share for that side and type of case, shrinks short
-> records toward zero, and links every number to the judgment PDFs behind it.
+Current build: **8,756 judgments (2015–2025)**, 130,448 appearances, 30,023 advocates named, 12,446 profiles.
+
+> Unadjusted success rates mislead: in reported judgments the appellant/petitioner side obtains a favourable outcome
+> in about 63% of scored cases. Courtcard compares every outcome with the usual rate for that side and jurisdiction,
+> adjusts short records toward zero, and links every figure to the judgment PDFs behind it.
 
 ## What's in the repo
 
@@ -16,9 +18,10 @@ pipeline/
   build.py          appearances -> per-advocate stats, baselines, head-to-head -> JSON for the site
   test_extract.py   parser tests on both report layouts
 web/                Next.js (App Router) static site, output: "export"
-  app/              home, leaderboards, advocates/[slug], compare, methodology, about
-  data/             summary.json, index.json        (generated)
-  public/data/      adv/<slug>.json, search.json    (generated, also fetched client-side)
+  app/              home, rankings, advocates/[slug] (prebuilt, 10+ appearances), advocate/?id= (long tail),
+                    compare, methodology, about
+  data/             summary.json, index.json        (generated, git-ignored)
+  public/data/      adv/<slug>.json, search.json    (generated, git-ignored; fetched client-side)
 docs/FEASIBILITY.md research: data sources, law, competitors, roadmap
 ```
 
@@ -36,17 +39,22 @@ cd web && npm install && npx next build   # static site in web/out
 python3 -m http.server 4321 -d out     # preview at http://localhost:4321
 ```
 
-`web/out` is plain static files: deploy to Vercel, Netlify, Cloudflare Pages, S3, or any web server.
+`web/out` is plain static files (~600 MB, ~24k files, mostly the per-advocate JSON): deploy to any static host
+(Vercel, Netlify, S3 + CloudFront, nginx). Profiles with fewer than 10 appearances are rendered in the browser
+(`STATIC_MIN` in `web/lib/links.ts`) to keep the export small.
 
 ## How the stats work
 
 * **Appearance**: an advocate named for a side in a judgment's counsel list. Roles: law officer (SG/ASG/AG/AAG),
   senior (Sr. Adv. in that judgment), lead (first named for the side), on brief.
-* **Result**: from the registry's disposal field, falling back to the headnote and then the operative paragraph.
-  Allowed is a win for the appellant/petitioner side, dismissed a win for the respondent, partly allowed counts as half.
-* **Expected**: P(win | side, jurisdiction), estimated once per judgment and smoothed toward the side mean.
-* **vs expected** = (wins + ½·partials − Σ expected) / (decided + 15). Leaderboards need at least 15 decided results.
-* **Head-to-head**: lead, senior and law-officer counsel on opposite sides of a decided judgment.
+* **Argued**: the advocate is named in the judgment body after the appearances list. The same pass recovers the
+  side for "for the appearing parties" lists from phrases like "learned counsel for the respondent" (~91% agreement
+  when checked against printed sides).
+* **Outcome**: from the registry's disposal field, falling back to the headnote and then the operative paragraph.
+  Allowed is favourable to the appellant/petitioner side, dismissed to the respondent; partly allowed counts as half.
+* **Baseline**: P(favourable | side, jurisdiction), estimated once per judgment and smoothed toward the side mean.
+* **Relative to baseline** = (favourable + ½·partly − Σ baseline) / (scored + 15). Rankings need 15 scored outcomes.
+* **Opposing counsel**: lead, senior, arguing and law-officer counsel on opposite sides of a scored judgment.
 
 See `/methodology` on the site for the full write-up and the known limits.
 

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { IndexRow } from "@/lib/data";
 import { pct, pts, ptsClass } from "@/lib/fmt";
+import { profileHref } from "@/lib/links";
 
 type Sort = "wae" | "apps" | "wins" | "win";
 
@@ -86,7 +87,7 @@ export default function Boards({ rows, areas, minDefault, minArea }: {
               <tr key={r.slug}>
                 <td className="num text-muted">{i + 1}</td>
                 <td>
-                  <Link className="link font-medium" href={`/advocates/${r.slug}/`}>{r.name}</Link>
+                  <Link className="link font-medium" href={profileHref(r.slug, r.apps)}>{r.name}</Link>
                   <span className="inline-flex gap-1.5 ml-2 align-middle">
                     {r.senior && <span className="badge badge-accent">Senior Advocate</span>}
                     {r.govt && <span className="badge">Government counsel</span>}

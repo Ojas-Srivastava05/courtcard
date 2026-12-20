@@ -61,6 +61,13 @@ def test_group_seniors_and_headers():
     assert all(r["side"] == "unk" for r in c)
 
 
+def test_missing_comma_after_title():
+    c = parse_counsel("Appearances for Parties\nTushar Mehta, SG Kapil Sibal, Harin P. Raval, Sr. Advs. for the appellants.\nJudgment / Order of the Supreme Court")
+    by = {r["name"]: r for r in c}
+    assert by["Tushar Mehta"]["officer"] == "Solicitor General"
+    assert by["Kapil Sibal"]["officer"] is None and by["Kapil Sibal"]["senior"]
+
+
 def test_classic():
     c = parse_counsel(CLASSIC)
     assert names(c, "pet") == [("Amar Dave", False), ("E.C. Agrawala", False)], c

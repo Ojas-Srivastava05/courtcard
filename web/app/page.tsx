@@ -9,7 +9,7 @@ export default function Home() {
   const idx = getIndex();
   const top = ranked(idx, s.min_ranked).slice(0, 10);
   const seniors = ranked(idx.filter((r) => r.senior), s.min_ranked).slice(0, 10);
-  const busiest = [...idx].sort((a, b) => b.apps - a.apps).slice(0, 10);
+  const busiest = idx.filter((r) => !r.partial_name).sort((a, b) => b.apps - a.apps).slice(0, 10);
   const pet = s.side_mean.pet;
 
   return (

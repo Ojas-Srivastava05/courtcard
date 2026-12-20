@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { profileHref } from "@/lib/links";
 
 type Row = [string, string, number];
 
@@ -40,7 +41,7 @@ export default function Search({ placeholder = "Find an advocate…", autoFocus 
     setOpen(false);
     setQ(onPick ? r[1] : "");
     if (onPick) onPick(r[0], r[1]);
-    else router.push(`/advocates/${r[0]}/`);
+    else router.push(profileHref(r[0], r[2]));
   };
 
   return (

@@ -67,7 +67,7 @@ Other things that distort raw numbers:
 - **Judge My Lawyer / in-caselaw rankings.** Hobby-grade win-rate and "most active" lists with tiny samples (e.g. a "50%" rate from 2 cases).
 - US analogues: Lex Machina, Premonition and Pre/Dicta sell attorney and judge analytics to law firms and corporates, which proves the B2B demand.
 
-**Gap you can own:** nobody offers *rigorous, context-adjusted* outcome stats with UFC-style presentation (matchups, head-to-head, streaks, bench splits, form) together with radical transparency. Incumbents avoid win rates because the naive version is wrong and risky. The opening is doing it correctly.
+**Gap you can own:** nobody offers *rigorous, context-adjusted* outcome stats presented as a professional reference (comparisons, opposing-counsel history, subject-area splits) with full transparency. Incumbents avoid win rates because the naive version is wrong and risky. The opening is doing it correctly.
 
 ## 5. Product: how to make it "UFC stats" without being wrong
 
@@ -79,7 +79,7 @@ Per advocate:
 - **Activity:** appearances over time, frequent co-counsel and clients (Union of India, states, PSUs).
 - **Every number clicks through to the list of cases.**
 
-Site-wide: leaderboards by category with "min N cases", a matchup explorer, judge profiles (often more useful than lawyer profiles), and "case of the week" storytelling.
+Site-wide: rankings by subject area with minimum-sample thresholds and an advocate comparison tool. Judge profiles are deliberately left out (contempt risk; see §3).
 
 ## 6. Build plan
 

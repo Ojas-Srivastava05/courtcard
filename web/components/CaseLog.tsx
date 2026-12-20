@@ -1,14 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CaseRow } from "@/lib/data";
 import { fmtDate, OUTCOME_LABEL, pct, RESULT_LABEL, SIDE_LABEL } from "@/lib/fmt";
 
-export default function CaseLog({ cases }: { cases: CaseRow[] }) {
+/** Server renders the most recent judgments; the full list loads from /data/adv/<slug>.json on demand. */
+export default function CaseLog({ slug, initial, total }: { slug: string; initial: CaseRow[]; total: number }) {
   const [area, setArea] = useState("");
   const [result, setResult] = useState("");
   const [side, setSide] = useState("");
-  const [limit, setLimit] = useState(40);
+  const [limit, setLimit] = useState(25);
+  const [all, setAll] = useState<CaseRow[] | null>(total <= initial.length ? initial : null);
+  const wantAll = limit > initial.length || !!(area || result || side);
+  useEffect(() => {
+    if (!wantAll || all) return;
+    fetch(`/data/adv/${slug}.json`).then((r) => r.json()).then((d) => setAll(d.cases));
+  }, [wantAll, all, slug]);
+  const cases = all ?? initial;
   const areas = useMemo(() => [...new Set(cases.map((c) => c.area))].sort(), [cases]);
   const rows = cases.filter((c) => (!area || c.area === area) && (!result || c.r === result) && (!side || c.side === side));
 
@@ -32,7 +40,7 @@ export default function CaseLog({ cases }: { cases: CaseRow[] }) {
           <option value="D">Partly favourable</option>
           <option value="-">Not scored</option>
         </select>
-        <span className="text-muted ml-auto">{rows.length} judgments</span>
+        <span className="text-muted ml-auto">{all ? rows.length : total} judgments{wantAll && !all ? " · loading…" : ""}</span>
       </div>
       <div className="card overflow-x-auto">
         <table className="data">
@@ -67,9 +75,9 @@ export default function CaseLog({ cases }: { cases: CaseRow[] }) {
           </tbody>
         </table>
       </div>
-      {rows.length > limit && (
+      {(all ? rows.length : total) > limit && (
         <button onClick={() => setLimit((l) => l + 100)} className="btn mt-4">
-          Show more ({rows.length - limit} remaining)
+          Show more ({(all ? rows.length : total) - limit} remaining)
         </button>
       )}
     </div>

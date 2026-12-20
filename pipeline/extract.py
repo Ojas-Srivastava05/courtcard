@@ -124,6 +124,8 @@ def _names(seg):
 
 
 def _names_chunk(seg):
+    # "Tushar Mehta, SG Kapil Sibal" (missing comma): the title closes the previous name.
+    seg = re.sub(r"\b(A\.?S\.?G|S\.?G|A\.?A\.?G|AG)\.?\s+(?=[A-Z][a-z])", r"\1, ", seg)
     seg = re.sub(r"\bS(?:r|enior)\.?\s*(?:Adv(?:ocate)?s?|Counsel)\b\.?", " SRADV ,", seg, flags=re.I)
     seg = re.sub(r"\b(?:Advs?|Advocates?)\b\.?", ",", seg, flags=re.I)
     seg = re.sub(r"\band\b|&|;", ",", seg)

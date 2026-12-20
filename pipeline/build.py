@@ -225,11 +225,15 @@ def build(min_apps):
         form = [res_letter(a["score"]) for a in dec[-10:]]
         streak = current_streak(dec)
         opp = sorted(
-            ({"slug": slug_of[o], "name": adv[o]["name"], "w": v[0], "l": v[1], "p": v[2]} for o, v in h2h[k].items()),
+            ({"slug": slug_of[o], "name": adv[o]["name"], "apps": len(adv[o]["apps"]), "w": v[0], "l": v[1], "p": v[2]} for o, v in h2h[k].items()),
             key=lambda x: -(x["w"] + x["l"] + x["p"]),
         )[:12]
-        cc = [{"slug": slug_of[o], "name": adv[o]["name"], "n": n} for o, n in cocounsel[k].most_common(8)]
-        officer = d["officer"].most_common(1)[0][0] if d["officer"] else None
+        cc = [{"slug": slug_of[o], "name": adv[o]["name"], "apps": len(adv[o]["apps"]), "n": n} for o, n in cocounsel[k].most_common(8)]
+        officer = None
+        if d["officer"]:
+            title, n_off = d["officer"].most_common(1)[0]
+            if n_off >= 2 and n_off >= 0.1 * len(apps):  # one stray title is usually a parsing slip
+                officer = title
         tags = []
         if officer:
             tags.append(officer)
@@ -241,6 +245,8 @@ def build(min_apps):
             tags.append("Mostly for government")
         if common_name(d["name"]):
             tags.append("Common name: may merge several advocates")
+        if len(re.sub(r"[^A-Za-z ]", " ", d["name"]).split()) < 2:
+            tags.append("Name may be incomplete")
         years = sorted({a["case"]["year"] for a in apps})
         profile = {
             "slug": slug_of[k], "name": d["name"], "variants": [n for n, _ in names_seen[k].most_common(5)],
@@ -258,6 +264,7 @@ def build(min_apps):
             "apps": rec["apps"], "w": rec["w"], "l": rec["l"], "p": rec["p"], "n": rec["dec"],
             "wae": rec["wae"], "wae_shrunk": rec["wae_shrunk"], "win": rec["win"], "ci": rec["ci"],
             "senior": "Senior Advocate" in tags, "govt": "Mostly for government" in tags,
+            "partial_name": "Name may be incomplete" in tags,
             "areas": {a: {"n": v["dec"], "wae_shrunk": v["wae_shrunk"], "w": v["w"], "l": v["l"], "p": v["p"]} for a, v in by_area.items() if v["dec"] >= MIN_AREA_RANKED},
             "last": profile["last_year"], "first": profile["first_year"],
             "arg": {"apps": rec_argued["apps"], "n": rec_argued["dec"], "w": rec_argued["w"], "l": rec_argued["l"], "p": rec_argued["p"], "wae_shrunk": rec_argued["wae_shrunk"]},

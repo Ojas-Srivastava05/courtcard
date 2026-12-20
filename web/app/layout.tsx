@@ -38,6 +38,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Search />
             </div>
           </div>
+          <nav className="md:hidden border-t rule flex gap-5 px-5 h-10 items-center text-sm font-medium text-ink-2 overflow-x-auto whitespace-nowrap">
+            <Link href="/rankings/">Rankings</Link>
+            <Link href="/compare/">Compare</Link>
+            <Link href="/methodology/">Methodology</Link>
+            <Link href="/about/">About</Link>
+          </nav>
         </header>
         <main className="flex-1">{children}</main>
         <footer className="border-t rule mt-20 bg-panel">

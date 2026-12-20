@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Rankings" };
 
 export default function RankingsPage() {
   const s = getSummary();
-  const rows = getIndex().filter((r) => r.apps >= 5);
+  const rows = getIndex().filter((r) => r.apps >= 5 && !r.partial_name);
   return (
     <div>
       <section className="bg-panel border-b rule">

@@ -19,15 +19,15 @@ export type Profile = {
   first_year: number; last_year: number; form: string[]; streak: string | null;
   by_area: Record<string, Rec>; by_juris: Record<string, Rec>; by_side: Record<string, Rec>;
   by_role: Record<string, Rec>; by_year: Record<string, Rec>; by_argued: Record<string, Rec>;
-  opponents: { slug: string; name: string; w: number; l: number; p: number }[];
-  cocounsel: { slug: string; name: string; n: number }[];
+  opponents: { slug: string; name: string; apps: number; w: number; l: number; p: number }[];
+  cocounsel: { slug: string; name: string; apps: number; n: number }[];
   cases: CaseRow[];
 };
 
 export type IndexRow = {
   slug: string; name: string; tags: string[]; apps: number; w: number; l: number; p: number; n: number;
   wae: number | null; wae_shrunk: number | null; win: number | null; ci: [number, number] | null;
-  senior: boolean; govt: boolean; first: number; last: number;
+  senior: boolean; govt: boolean; partial_name: boolean; first: number; last: number;
   arg: { apps: number; n: number; w: number; l: number; p: number; wae_shrunk: number | null };
   areas: Record<string, { n: number; wae_shrunk: number; w: number; l: number; p: number }>;
 };
@@ -62,5 +62,5 @@ export function getProfile(slug: string): Profile | null {
 }
 
 export function ranked(rows: IndexRow[], min: number) {
-  return rows.filter((r) => r.n >= min && r.wae_shrunk !== null).sort((a, b) => b.wae_shrunk! - a.wae_shrunk!);
+  return rows.filter((r) => r.n >= min && r.wae_shrunk !== null && !r.partial_name).sort((a, b) => b.wae_shrunk! - a.wae_shrunk!);
 }
