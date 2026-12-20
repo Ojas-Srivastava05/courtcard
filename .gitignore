@@ -10,3 +10,4 @@ web/out/
 web/data/
 web/public/data/
 deploy/.aws-state
+.claude/
