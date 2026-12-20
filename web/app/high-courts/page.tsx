@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import hc from "@/data/hc_summary.json";
 import HighCourts from "@/components/HighCourts";
 import HcDb from "@/components/HcDb";
-import db from "@/data/hcdb_summary.json";
+import dbRaw from "@/data/hcdb_summary.json";
+
+type HcDbSummary = { cases: number; advocates: number; courts: { code: string; name: string; slug: string; cases: number; advocates: number; from: number | null; to: number | null }[] };
+const db = dbRaw as unknown as HcDbSummary;   // may be empty when the database was unreachable at build time
 
 export const metadata: Metadata = { title: "High Courts", description: "Advocate appearances and outcomes in Indian High Courts, from the e-Courts registry." };
 
