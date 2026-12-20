@@ -42,3 +42,10 @@ export function fmtDate(d: string) {
   const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(m) - 1];
   return `${Number(day)} ${mon} ${y}`;
 }
+
+/** "High Court for State of Telangana" / "PATNA HIGH COURT" -> "Telangana" / "Patna" */
+export function courtShort(n: string) {
+  let s = n.trim().replace(/^(the\s+)?high\s+court\s+(of|for)\s+(the\s+)?(state\s+of\s+)?/i, "").replace(/\s+high\s+court\b.*$/i, "").split(" at ")[0].trim();
+  if (s === s.toUpperCase() || s === s.toLowerCase()) s = s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAnd\b/g, "and");
+  return s;
+}

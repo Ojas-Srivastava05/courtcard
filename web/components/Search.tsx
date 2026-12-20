@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
-import { profileHref , asset } from "@/lib/links";
+import Link from "next/link";
+import { profileHref, asset } from "@/lib/links";
 
 type Row = [string, string, number, string?];
 
 let cache: Row[] | null = null;
 
-export default function Search({ placeholder = "Find an advocate…", autoFocus = false, onPick }: {
-  placeholder?: string; autoFocus?: boolean; onPick?: (slug: string, name: string) => void;
+export default function Search({ placeholder = "Find an advocate…", autoFocus = false, onPick, id, big = false }: {
+  placeholder?: string; autoFocus?: boolean; onPick?: (slug: string, name: string) => void; id?: string; big?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Row[] | null>(cache);
@@ -18,6 +19,7 @@ export default function Search({ placeholder = "Find an advocate…", autoFocus 
   const [hi, setHi] = useState(0);
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
   useEffect(() => {
     if (rows || !open) return;
@@ -59,11 +61,17 @@ export default function Search({ placeholder = "Find an advocate…", autoFocus 
           if (e.key === "Escape") setOpen(false);
         }}
         placeholder={placeholder}
-        aria-label="Search advocates"
-        className="w-full h-9 px-3 text-sm"
+        id={id}
+        aria-label={id ? undefined : "Search advocates"}
+        role="combobox"
+        aria-controls={listId}
+        aria-expanded={open && hits.length > 0}
+        aria-autocomplete="list"
+        type="search"
+        className={`w-full px-3 ${big ? "h-11 text-[15px]" : "h-9 text-sm"}`}
       />
       {open && hits.length > 0 && (
-        <ul className="absolute z-30 mt-1 w-full card shadow-xl py-1 max-h-80 overflow-auto">
+        <ul id={listId} className="absolute z-30 mt-1 w-full card shadow-xl py-1 max-h-80 overflow-auto">
           {hits.map((r, i) => (
             <li key={r[0]}>
               <button
@@ -79,7 +87,7 @@ export default function Search({ placeholder = "Find an advocate…", autoFocus 
         </ul>
       )}
       {open && rows && q.trim().length >= 2 && hits.length === 0 && (
-        <div className="absolute z-30 mt-1 w-full card px-3 py-2 text-sm text-muted">No advocate with two or more reported appearances matches.</div>
+        <div className="absolute z-30 mt-1 w-full card px-3 py-2 text-sm text-muted">No Supreme Court advocate with two or more reported judgments matches. For High Court advocates, use the <Link className="link" href="/high-courts/">High Courts</Link> search.</div>
       )}
     </div>
   );
