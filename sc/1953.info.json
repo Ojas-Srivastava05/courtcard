@@ -1,8 +1,8 @@
 {
  "etag_tar": "1463b99cf2efbed4be99c8a7c93ee952-9",
  "etag_meta": "b691dc0cded0cf43df82994db8ba88cb",
- "parser": "2026.12.20-2",
+ "parser": "2026.12.20-3",
  "judgments": 132,
- "with_counsel": 116,
- "parsed_at": "2026-12-20T13:54:03Z"
+ "with_counsel": 115,
+ "parsed_at": "2026-12-20T14:04:43Z"
 }

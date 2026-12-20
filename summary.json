@@ -1,10 +1,10 @@
 {
  "generated": "2026-12-20",
  "judgments": 43600,
- "with_counsel": 38921,
- "appearances": 351436,
- "advocates_total": 62773,
- "advocates_profiled": 25034,
+ "with_counsel": 38927,
+ "appearances": 352194,
+ "advocates_total": 62880,
+ "advocates_profiled": 25062,
  "years": [
   1950,
   2026
@@ -188,10 +188,10 @@
  "min_area_ranked": 8,
  "shrink_k": 15,
  "sides": {
-  "pet": 108435,
-  "res": 133028,
-  "unk": 109973
+  "pet": 108636,
+  "res": 133312,
+  "unk": 110246
  },
- "sides_inferred": 2495,
- "argued": 23483
+ "sides_inferred": 2509,
+ "argued": 23545
 }
