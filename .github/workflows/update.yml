@@ -119,6 +119,21 @@ jobs:
             echo '{"cases":0,"advocates":0,"db_mb":0,"courts":[],"generated":"","listed":0,"min_listed":3}' > web/data/hcdb_summary.json
             mkdir -p web/public/data/hcdb && echo '[]' > web/public/data/hcdb/index.json
           }
+      - name: Cause lists (open High Court lists; keeps the previous copy if a court is unreachable)
+        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          python -m pipeline.causelists.test_causelists
+          python -m pipeline.causelists.run || echo "::warning::cause lists unavailable"
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("web/public/data/causelists/index.json")
+          idx = json.loads(p.read_text()) if p.exists() else {"courts": []}
+          n = sum(len(c.get("dates") or []) for c in idx.get("courts") or [])
+          print(f"cause lists on hand: {n}")
+          if n == 0:
+              raise SystemExit("no cause lists on hand after fetch")
+          PY
       - name: Supreme Court statistics
         run: python pipeline/build.py
       - name: Sanity gate
@@ -127,7 +142,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - name: Build site
         working-directory: web
-        env: { NEXT_PUBLIC_BASE_PATH: /courtcard }
+        # GUIDE_URL: repository variable holding the guide's Lambda Function URL (infra/guide); unset = guide off.
+        env: { NEXT_PUBLIC_BASE_PATH: /courtcard, NEXT_PUBLIC_GUIDE_URL: "${{ vars.GUIDE_URL }}" }
         run: |
           npm ci --no-audit --no-fund
           npx next build
@@ -172,7 +188,7 @@ jobs:
       - name: Smoke test
         run: |
           sleep 20
-          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
+          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /cause-lists/ /guide/ /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /data/causelists/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
             # Pages can answer 503 for a few seconds right after a deploy: retry before calling it a failure
             for i in 1 2 3 4 5; do code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); [ "$code" = 200 ] && break; sleep 10; done
             echo "$p $code"; test "$code" = 200

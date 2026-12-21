@@ -83,6 +83,21 @@ class Gauhati(unittest.TestCase):
         self.assertEqual(self.items[17].stage, "FOR FRESH ADMISSION WITHOUT STAY/BAIL")
 
 
+class GauhatiShiftedPage(unittest.TestCase):
+    def test_page_without_header_keeps_columns(self):
+        benches, items = cis_pdf.parse(sample("gauhati_2026-12-22_p3.pdf"), wrap=False)
+        by_no = {i.no: i for i in items}
+        self.assertEqual(by_no["12"].parties, "UNION OF INDIA AND ANR vs HAREN DAS AND 122 ORS.")
+        self.assertEqual(by_no["12"].pet[0], "MRS. R DEVI")
+        self.assertTrue(by_no["12"].res[0].startswith("DR G J SHARMA"))
+        self.assertEqual(by_no["13"].parties, "MAHENDRA BARUAH vs THE STATE OF ASSAM AND 5 ORS")
+        self.assertEqual(by_no["14"].parties, "BIJOY PERTIN vs THE STATE OF ARUNACHAL PRADESH AND 3 ORS.")
+        self.assertEqual(by_no["14"].pet[:2], ["MR. M PERTIN", "MR H K DAS"])
+        self.assertEqual(by_no["15"].parties, "C. VINOD AND 4 ORS. vs THE UNION OF INDIA AND 6 ORS")
+        self.assertIn("MS L HMAR", by_no["15"].pet)
+        self.assertEqual(by_no["15"].stage, "HEARING")
+
+
 class Sikkim(unittest.TestCase):
     def test_items_and_trailing_notes(self):
         benches, items = cis_pdf.parse(sample("sikkim_2026-12-21_cj.pdf"), wrap=True)

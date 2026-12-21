@@ -25,7 +25,7 @@ PAUSE = 3.0  # seconds between requests to the same site
 
 
 def tls_context() -> ssl.SSLContext:
-    """System trust store plus the public intermediates some court servers forget to send (certs/intermediates.pem).
+    """System trust store plus the public intermediates some court servers forget to send (certs/README).
     Certificates and host names are always verified."""
     ctx = ssl.create_default_context()
     extra = os.path.join(os.path.dirname(__file__), "certs", "intermediates.pem")

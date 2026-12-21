@@ -11,6 +11,10 @@ export default function Page() {
       <p>Courtcard has no accounts, no cookies, no analytics and no advertising. Pages are static files served by GitHub Pages, which may keep
         standard server logs under <a className="link" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub&rsquo;s privacy statement</a>.
         Portraits load from Wikimedia servers.</p>
+      <p className="mt-3">If you use the guide, the messages you type are sent to Courtcard&rsquo;s guide service and processed by Google&rsquo;s Gemini API
+        to write a reply. Courtcard does not store the conversation. The service keeps only daily counters (message counts and spend) and a
+        salted hash of the visitor&rsquo;s IP that changes every day, used to apply a daily limit. Do not include names, phone numbers, addresses
+        or other personal details in a guide message.</p>
       <h2 className="serif text-xl font-semibold mt-6 mb-2">Advocates and parties</h2>
       <p>Profiles contain only what is already public in court records: an advocate&rsquo;s name as printed in a judgment, the side they appeared
         for, and the recorded outcome. Party names appear as they do in the published judgment titles. Portraits and one-line descriptions come

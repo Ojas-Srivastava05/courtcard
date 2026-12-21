@@ -4,7 +4,8 @@
     Sr.No.  Case Number   Main Parties   Petitioner Advocate   Respondent Advocate
 
 and every item starts with its serial number in the first column. Columns are found from the header words'
-x positions (they stay put across pages), so wrapped text is assigned to the right column.
+x positions. Later pages of a bench sometimes omit the header and print the same table a few points to the
+left; on those pages the columns are inferred from the first item row.
 """
 from __future__ import annotations
 
@@ -28,6 +29,110 @@ def _cols(line):
         # Data is printed a few points left of the header words: start each column a little earlier.
         return [xs["Case"] - 8, xs["Main"] - 8, xs["Petitioner"] - 8, xs["Respondent"] - 8]
     return None
+
+
+def _case_span(line):
+    """Words of an item row after the serial number, split into case-number words and the rest."""
+    rest = line[1:]
+    if not rest:
+        return [], []
+    taken = []
+    for i, w in enumerate(rest):
+        taken.append(w[3])
+        if case_numbers(" ".join(taken)):
+            return rest[: i + 1], rest[i + 1 :]
+        if i >= 3:
+            break
+    return rest[:1], rest[1:]
+
+
+def _infer_cols(line):
+    """Column starts from an item row, used when a continuation page omits the header."""
+    if not line or not SERIAL.match(line[0][3]) or len(line) < 4:
+        return None
+    case_words, after = _case_span(line)
+    if not case_words or not after:
+        return None
+    clusters = [[after[0]]]
+    for w in after[1:]:
+        if w[0] - clusters[-1][-1][2] > 22:
+            clusters.append([w])
+        else:
+            clusters[-1].append(w)
+    if len(clusters) < 2:
+        return None
+    starts = [case_words[0][0] - 8, clusters[0][0][0] - 8, clusters[1][0][0] - 8]
+    starts.append(clusters[2][0][0] - 8 if len(clusters) >= 3 else starts[-1] + 110)
+    return starts
+
+
+def _item_line(line) -> bool:
+    """A real cause-list item row: serial number plus a case number, not a leave-note '12)'."""
+    return bool(line) and bool(SERIAL.match(line[0][3])) and bool(case_numbers(" ".join(w[3] for w in line)))
+
+
+ADV_START = re.compile(r"^(?:MR|MRS|MS|MISS|DR|SHRI|SRI|SMT|GA|SC|PP|GP)\b", re.I)
+
+
+def _cols_fit_item(line, cols) -> bool:
+    """True when this item row's parties and first advocate land in the expected columns."""
+    if not cols:
+        return False
+    _, after = _case_span(line)
+    if not after or after[0][0] < cols[1]:
+        return False
+    seen_adv = False
+    for w in after:
+        if ADV_START.match(w[3]):
+            seen_adv = True
+            if w[0] < cols[2]:
+                return False
+        elif not seen_adv and w[0] >= cols[2]:
+            return False  # a party fragment sitting in the advocates' columns
+    return True
+
+
+def _page_fits(lines, cols) -> bool:
+    """False when a wrapped party fragment is sitting in the advocates' columns."""
+    if not cols:
+        return False
+    for line in lines:
+        if not line or _item_line(line):
+            continue
+        text = clean(" ".join(w[3] for w in line))
+        if not text or PAGE_NO.match(text) or VERSUS.match(text):
+            continue
+        x = line[0][0]
+        if cols[2] <= x < cols[2] + 16 and not ADV_START.match(line[0][3]) and not text.startswith("FIXED"):
+            return False
+    return True
+
+
+def _cols_for_page(lines, cols):
+    """Use this page's header when it has one. On a headerless continuation page, keep the last
+    columns unless they no longer fit this page's item rows."""
+    header = next((c for line in lines if (c := _cols(line))), None)
+    if header:
+        return header
+    item = next((line for line in lines if _item_line(line)), None)
+    inferred = _infer_cols(item) if item is not None else None
+    if cols is None:
+        return inferred
+    items = [line for line in lines if _item_line(line)]
+    if inferred and items and all(_cols_fit_item(line, inferred) for line in items) and (
+            not all(_cols_fit_item(line, cols) for line in items) or not _page_fits(lines, cols)):
+        return inferred
+    return cols
+
+
+def _has_respondent_party(cells) -> bool:
+    seen_vs = False
+    for x in cells[1]:
+        if VERSUS.match(x):
+            seen_vs = True
+        elif seen_vs and clean(x):
+            return True
+    return False
 
 
 def parse(pdf: bytes, wrap: bool = False) -> tuple[list[Bench], list[Item]]:
@@ -67,7 +172,9 @@ def parse(pdf: bytes, wrap: bool = False) -> tuple[list[Bench], list[Item]]:
     in_header = False
     open_stage = False
     for page in pdf_words(pdf):
-        for line in lines_of(page):
+        lines = lines_of(page)
+        cols = _cols_for_page(lines, cols)
+        for line in lines:
             text = clean(" ".join(w[3] for w in line))
             if not text or PAGE_NO.match(text):
                 continue
@@ -123,8 +230,10 @@ def parse(pdf: bytes, wrap: bool = False) -> tuple[list[Bench], list[Item]]:
                 seg.setdefault(max(k, 0), []).append(w[3])
             # A connected matter printed as its own row ("WITH" then "WA/1/2026  X vs Y ..."): keep its
             # number and advocates with the item, but keep the parties of the main case only.
+            # Do not start that skip until the main case already has a respondent party: some items print
+            # "WITH OFFICE NOTE" and another case number above the main respondent.
             if 0 in seg and cur[1][0] and case_numbers(seg[0][0]) and re.match(r"^[A-Z]", seg[0][0]) and \
-                    not re.match(r"^(?:WITH|IN|FIXED)\b", seg[0][0], re.I):
+                    not re.match(r"^(?:WITH|IN|FIXED)\b", seg[0][0], re.I) and _has_respondent_party(cur[1]):
                 cur[2][0] = True
             for k, ws in seg.items():
                 if k == 1 and cur[2][0]:
@@ -138,9 +247,17 @@ def parse(pdf: bytes, wrap: bool = False) -> tuple[list[Bench], list[Item]]:
 
 
 def _in_column(x, cols):
-    return any(abs(x - (s + 8)) < 12 for s in cols)
+    # Header-derived starts sit 8 points left of the printed words; inferred starts can be a little
+    # further off when a continuation page shifts. Wrapped advocate lines often start ~15 points
+    # right of the column's first word.
+    return any(abs(x - (s + 8)) < 20 for s in cols)
 
 
 def _looks_like_stage(text: str) -> bool:
     t = text.strip("- ").strip()
-    return bool(t) and len(t) < 60 and not re.search(r"\d+/\d{4}", t)
+    if not t or len(t) >= 60 or re.search(r"\d+/\d{4}", t):
+        return False
+    # Wrapped advocate lines are upper case too, but they are not hearing-stage headings.
+    if re.match(r"^(?:MR|MRS|MS|MISS|DR|SHRI|SRI|SMT|GA|SC|PP|GP)\b", t, re.I):
+        return False
+    return True
