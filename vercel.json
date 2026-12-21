@@ -2,15 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "echo skip",
-  "buildCommand": "mkdir -p .vercel-out && echo 'This deployment proxies the site built nightly by GitHub Actions.' > .vercel-out/_proxy.txt",
+  "buildCommand": "mkdir -p .vercel-out && echo 'This deployment proxies the site served from AWS CloudFront.' > .vercel-out/_proxy.txt",
   "outputDirectory": ".vercel-out",
   "trailingSlash": true,
   "redirects": [{ "source": "/", "destination": "/courtcard/", "permanent": false }],
   "rewrites": [
-    { "source": "/courtcard/", "destination": "https://ojas-srivastava05.github.io/courtcard/index.html" },
-    { "source": "/courtcard/:path*/", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*/index.html" },
-    { "source": "/courtcard/:path*", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*" },
-    { "source": "/:path*/", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*/index.html" },
-    { "source": "/:path*", "destination": "https://ojas-srivastava05.github.io/courtcard/:path*" }
+    { "source": "/courtcard/", "destination": "https://d2d3jf42rb85gn.cloudfront.net/courtcard/index.html" },
+    { "source": "/courtcard/:path*/", "destination": "https://d2d3jf42rb85gn.cloudfront.net/courtcard/:path*/index.html" },
+    { "source": "/courtcard/:path*", "destination": "https://d2d3jf42rb85gn.cloudfront.net/courtcard/:path*" },
+    { "source": "/:path*/", "destination": "https://d2d3jf42rb85gn.cloudfront.net/courtcard/:path*/index.html" },
+    { "source": "/:path*", "destination": "https://d2d3jf42rb85gn.cloudfront.net/courtcard/:path*" }
   ]
 }
