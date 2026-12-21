@@ -12,7 +12,7 @@ A cause list is the day's hearing board: which bench is sitting, which cases are
 - Skip a court whose robots.txt disallows the path. Never work around a captcha or a login.
 - Keep a rolling window of recent days so the site stays small.
 
-The nightly workflow runs `python -m pipeline.causelists.run`, which writes:
+The nightly workflow runs `python -m pipeline.causelists.run`, which writes. GitHub-hosted runners often cannot open connections to the court sites, so the last successful copy is committed under `web/public/data/causelists/` and kept when a fetch fails:
 
 ```text
 web/public/data/causelists/index.json

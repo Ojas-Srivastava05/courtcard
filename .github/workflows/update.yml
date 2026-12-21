@@ -125,6 +125,15 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python -m pipeline.causelists.test_causelists
           python -m pipeline.causelists.run || echo "::warning::cause lists unavailable"
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("web/public/data/causelists/index.json")
+          idx = json.loads(p.read_text()) if p.exists() else {"courts": []}
+          n = sum(len(c.get("dates") or []) for c in idx.get("courts") or [])
+          print(f"cause lists on hand: {n}")
+          if n == 0:
+              raise SystemExit("no cause lists on hand after fetch")
+          PY
       - name: Supreme Court statistics
         run: python pipeline/build.py
       - name: Sanity gate
