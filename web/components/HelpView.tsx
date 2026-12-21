@@ -41,8 +41,8 @@ export default function HelpView() {
                    hi="सुप्रीम कोर्ट: 1950 से रिपोर्टेड फ़ैसले, हर पक्ष के वकीलों के नाम के साथ। रिपोर्टेड फ़ैसले अदालत के कुल केसों का छोटा हिस्सा हैं; प्रवेश-स्तर के आदेश शामिल नहीं हैं।" /></li>
             <li><T en="High Courts: cases from all 25 High Courts that have an order in the public Indian High Court Judgments dataset, mostly from recent years, growing every night."
                    hi="हाई कोर्ट: सभी 25 हाई कोर्ट के वे केस जिनका आदेश सार्वजनिक Indian High Court Judgments डेटासेट में है, ज़्यादातर हाल के वर्षों के, हर रात बढ़ते हुए।" /></li>
-            <li><T en="Not included: district courts, tribunals, consumer commissions, today's case status, next hearing dates and cause lists."
-                   hi="शामिल नहीं: ज़िला अदालतें, अधिकरण, उपभोक्ता आयोग, आज की केस स्थिति, अगली सुनवाई की तारीख़ और वाद सूची।" /></li>
+            <li><T en="Not included: district courts, tribunals, consumer commissions, today's case status and next hearing dates. Cause lists are shown only for High Courts that publish the daily list openly."
+                   hi="शामिल नहीं: ज़िला अदालतें, अधिकरण, उपभोक्ता आयोग, आज की केस स्थिति और अगली सुनवाई की तारीख़। वाद सूची केवल उन हाई कोर्ट की दिखाई जाती है जो दैनिक सूची खुले में प्रकाशित करते हैं।" /></li>
             <li><T en="Advocates' names are read automatically from court documents. Two people with the same name may be combined, and one person's name may be spelled in different ways."
                    hi="वकीलों के नाम अदालती दस्तावेज़ों से अपने-आप पढ़े जाते हैं। एक ही नाम के दो लोग एक साथ गिने जा सकते हैं, और एक व्यक्ति का नाम अलग-अलग तरह से लिखा हो सकता है।" /></li>
           </ul>

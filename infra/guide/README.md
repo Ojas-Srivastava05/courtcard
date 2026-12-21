@@ -52,7 +52,7 @@ the account limit itself caps the guide at 10 parallel requests.
 
 Set the repository variable `GUIDE_URL` to the Function URL printed by `deploy.sh`. The nightly build passes it
 as `NEXT_PUBLIC_GUIDE_URL`. `FEATURES.guide` is on only when that value is set, which shows the home-page card
-(and `<GuideLauncher floating />` wherever it is placed). Unset, the launcher stays hidden and `/guide/` shows the legal-aid contacts and a
+and the floating launcher. Unset, the launchers stay hidden and `/guide/` shows the legal-aid contacts and a
 "not switched on" note.
 Allowed origins: https://ojas-srivastava05.github.io, https://courtcard-ten.vercel.app, http://localhost:3000,
 http://127.0.0.1:3000 (edit `ORIGINS` in `deploy.sh` to add the S3 copy once it has a stable origin).
