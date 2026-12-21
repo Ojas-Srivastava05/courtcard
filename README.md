@@ -12,11 +12,11 @@ and **over 6 lakh High Court cases across all 25 High Courts**, each outcome mea
 
 <br />
 
-[**Open the live site →**](https://ojas-srivastava05.github.io/courtcard/)
+[**Open the live site →**](https://courtcard-ten.vercel.app/)
 
 <br />
 
-[![Live](https://img.shields.io/badge/live-GitHub%20Pages-1f3a5f?style=flat-square)](https://ojas-srivastava05.github.io/courtcard/)
+[![Live](https://img.shields.io/badge/live-courtcard--ten.vercel.app-1f3a5f?style=flat-square)](https://courtcard-ten.vercel.app/)
 [![Nightly update](https://github.com/Ojas-Srivastava05/courtcard/actions/workflows/update.yml/badge.svg)](https://github.com/Ojas-Srivastava05/courtcard/actions/workflows/update.yml)
 [![Judgments](https://img.shields.io/badge/SC%20judgments-43%2C600-1f3a5f?style=flat-square)](#the-numbers)
 [![Years](https://img.shields.io/badge/coverage-1950%E2%80%93today-1f3a5f?style=flat-square)](#the-numbers)
@@ -345,5 +345,5 @@ Courtcard is an independent reference built from public records. It is not affil
 <br />
 
 <div align="center">
-<sub>Built from public records · updated nightly · <a href="https://ojas-srivastava05.github.io/courtcard/">ojas-srivastava05.github.io/courtcard</a></sub>
+<sub>Built from public records · updated nightly · <a href="https://courtcard-ten.vercel.app/">courtcard-ten.vercel.app</a></sub>
 </div>
