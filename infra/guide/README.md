@@ -43,8 +43,8 @@ advocates were listed, never their names or figures, so it cannot invent or embe
 | DynamoDB | provisioned 4 WCU / 1 RCU | a flood is throttled, not billed |
 | Logs | 7 days, counts and cost only | no conversation text is logged |
 
-Prices used for the ceiling are set slightly above list price (`PRICE_IN_PER_M` 1.65, `PRICE_OUT_PER_M` 8.25 USD
-for Gemini 3.8 Flash from 1 Jan 2027, list $1.50 / $7.50 plus 10%); adjust in `deploy.sh` if the list price differs.
+Prices used for the ceiling are set slightly above list price (`PRICE_IN_PER_M` 0.33, `PRICE_OUT_PER_M` 2.75 USD
+for Gemini 3.5 Flash-Lite, list $0.30 / $2.50 plus 10%; `gemini-3.8-flash` answered HTTP 503 on 21 Dec 2026); adjust in `deploy.sh` if the list price differs.
 Reserved concurrency cannot be set above 0 while the account's concurrency limit is 10 (AWS keeps 10 unreserved);
 the account limit itself caps the guide at 10 parallel requests.
 
@@ -61,15 +61,15 @@ http://127.0.0.1:3000 (edit `ORIGINS` in `deploy.sh` to add the S3 copy once it 
 
 Set at deploy time (exported values win, otherwise the function's current values are kept):
 
-| Variable | Gemini 3.8 Flash (default) | OpenAI mini | Bedrock |
+| Variable | Gemini 3.5 Flash-Lite (default) | OpenAI mini | Bedrock |
 |---|---|---|---|
 | `GUIDE_PROVIDER` | `openai` | `openai` | `bedrock` |
 | `GUIDE_LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | `https://api.openai.com/v1` | |
-| `GUIDE_LLM_MODEL` | `gemini-3.8-flash` | `gpt-5-mini` | (uses `MODEL_ID`) |
-| `GUIDE_LLM_EXTRA` | `{"reasoning_effort": "minimal"}` | `{"reasoning_effort": "minimal"}` | |
+| `GUIDE_LLM_MODEL` | `gemini-3.5-flash-lite` | `gpt-5-mini` | (uses `MODEL_ID`) |
+| `GUIDE_LLM_EXTRA` | `{"reasoning_effort": "low"}` | `{"reasoning_effort": "minimal"}` | |
 | `GUIDE_LLM_MAX_TOKENS_PARAM` | `max_tokens` | `max_completion_tokens` | |
 | `MAX_TOKENS` | `1200` | | |
-| `PRICE_IN_PER_M` / `PRICE_OUT_PER_M` | `1.65` / `8.25` | `0.28` / `2.20` | `0.15` / `0.75` |
+| `PRICE_IN_PER_M` / `PRICE_OUT_PER_M` | `0.33` / `2.75` | `0.28` / `2.20` | `0.15` / `0.75` |
 
 Gemini 3 models always think; `reasoning_effort: "minimal"` keeps that short. If a provider rejects the extra
 fields with HTTP 400, the function retries once without them. A provider 429 is answered as "busy".
@@ -91,3 +91,6 @@ Claude Haiku 5.5. On this account both are blocked at account level: the form AP
 authorized to perform this action. Please create a support case", and the Haiku 5.5 tokens-per-minute quota is 0
 (AWS default 10,000,000), which Service Quotas cannot raise because the request must exceed the default. Both need an
 AWS Support case. Until then every call fails and the guide answers "not available right now".
+
+Measured on 21 Dec 2026 (`e2e.py`, Gemini 3.5 Flash-Lite, free-tier key): 11 of 11 scenarios pass, about $0.002 per
+conversation turn at paid prices. The free tier rate-limits quick bursts; those visitors get "busy, try in a minute".
