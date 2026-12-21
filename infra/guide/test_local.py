@@ -87,6 +87,11 @@ code, b = call(q, ip="3.3.3.3")
 assert code == 200 and b["status"] == "ok" and len(b["advocates"]) == 6, b
 print("ok (openai): answer with", len(b["advocates"]), "advocate cards; usage", b["usage"])
 assert call(q, origin="https://evil.example")[0] == 403; print("ok: foreign origin refused")
+def boom_429(_body):
+    raise llm.ProviderError("http 429", 429)
+llm._post = boom_429
+code, b = call(q, ip="4.4.4.4"); assert code == 429 and b["status"] == "busy", b; print("ok: provider 429 ->", b["status"])
+llm._post = fake_openai_post
 call(q); call(q)
 code, b = call(q); assert code == 429 and b["status"] == "limited"; print("ok: per-visitor limit ->", b["status"])
 code, b = call({"messages": [{"role": "user", "text": "hi"}, {"role": "assistant", "text": "x"}] * 7 + [{"role": "user", "text": "more"}]}, ip="9.9.9.9")

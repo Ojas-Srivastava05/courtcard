@@ -30,7 +30,8 @@ export default function Page() {
         appear in the search above, which reads the orders themselves. Courts are added here automatically if the dataset adds them.
         Most registry disposals (&ldquo;disposed of&rdquo;, withdrawn, transferred) do not say who prevailed and are not scored.
       </p>
-      <table className="data card my-7 max-w-2xl">
+      <div className="card scroll-x my-7 max-w-2xl">
+      <table className="data">
         <thead><tr><th>Court</th><th className="r">Registry cases</th><th className="r">Advocate profiles</th><th className="r">Benches</th></tr></thead>
         <tbody>
           {registry.map((c) => (
@@ -38,6 +39,7 @@ export default function Page() {
           ))}
         </tbody>
       </table>
+      </div>
       <HighCourts courts={hc.courts} minRanked={hc.min_ranked} />
       <p className="text-xs text-muted mt-8">Updated {hc.generated}. Source: Indian High Court Judgments dataset (CC-BY-4.0): judgment and order PDFs, and e-Courts case details.</p>
     </div>

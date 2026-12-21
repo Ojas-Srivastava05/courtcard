@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { getIndex, getSummary, ranked } from "@/lib/data";
 import { RankTable, SectionTitle } from "@/components/ui";
-import Search from "@/components/Search";
+import HomeJobs from "@/components/HomeJobs";
+import HomeHelp from "@/components/HomeHelp";
+import LegalAid from "@/components/LegalAid";
+import GuideLauncher from "@/components/GuideLauncher";
+import { FEATURES } from "@/lib/features";
+import hcdb from "@/data/hcdb_summary.json";
 import { fmtDate, OUTCOME_LABEL, pct } from "@/lib/fmt";
 import Avatar from "@/components/Avatar";
 import { profileHref } from "@/lib/links";
-import hc from "@/data/hc_summary.json";
 
 export default function Home() {
   const s = getSummary();
@@ -18,55 +22,47 @@ export default function Home() {
 
   return (
     <div>
-      {/* hero: what the record is, a way in, and the newest entries in it */}
+      {/* hero: a name search and the three things most visitors come to do */}
       <section className="bg-panel border-b rule">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 py-10 sm:py-14 grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-14">
-          <div className="min-w-0">
-            <h1 className="serif text-[2rem] sm:text-5xl font-semibold leading-[1.08] text-ink">
-              Who argued it, and how it went.
-            </h1>
-            <p className="mt-5 text-ink-2 text-[17px] leading-relaxed max-w-[60ch]">
-              A public record of the advocates named in {s.judgments.toLocaleString("en-IN")} reported judgments of the Supreme Court of India
-              since {s.years[0]}, and in {hc.cases.toLocaleString("en-IN")}+ High Court cases. Each outcome is measured against the usual
-              result for the side represented, so a government counsel and a petitioner&rsquo;s counsel can be compared fairly.
-            </p>
-            <div className="mt-7 max-w-lg">
-              <Search placeholder="Search an advocate by name" />
-            </div>
-            <div className="mt-4 flex flex-wrap gap-3 text-sm">
-              <Link href="/rankings/" className="btn btn-primary">See the rankings</Link>
-              <Link href="/judgments/" className="btn">Search judgments</Link>
-            </div>
-            <p className="text-sm text-muted mt-7 num">
-              {s.appearances.toLocaleString("en-IN")} recorded appearances by {s.advocates_total.toLocaleString("en-IN")} advocates;{" "}
-              {s.advocates_profiled.toLocaleString("en-IN")} have a full profile. Updated every night.
-            </p>
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-baseline justify-between border-b-2 border-ink pb-2">
-              <h2 className="serif text-lg font-semibold">Latest judgments</h2>
-              <Link href="/judgments/" className="text-sm link">All judgments</Link>
-            </div>
-            <ol className="divide-y divide-[var(--line-2)]">
-              {(s.latest ?? []).slice(0, 7).map((j) => (
-                <li key={j.id} className="py-3 grid grid-cols-[4.5rem_1fr] gap-3 items-baseline">
-                  <span className="num text-xs text-muted">{fmtDate(j.d)}</span>
-                  <span className="min-w-0">
-                    <Link className="font-medium text-ink hover:text-accent leading-snug line-clamp-2" href={`/judgment/?id=${j.id}`}>{j.t}</Link>
-                    <span className="block text-xs text-muted mt-0.5">{j.cite}, {j.area}. {OUTCOME_LABEL[j.o] ?? j.o}, {j.n} counsel</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 pt-10 sm:pt-14 pb-10">
+          <HomeJobs judgments={s.judgments.toLocaleString("en-IN")} hcCases={hcdb.cases.toLocaleString("en-IN")} since={s.years[0]} />
+          {/* Slot for the guide chatbot (web/components/Guide*), switched on in lib/features.ts. */}
+          {FEATURES.guide && <div className="mt-6"><GuideLauncher /></div>}
+          <div className="grid md:grid-cols-[1fr_1.1fr] gap-4 mt-6 items-start">
+            <HomeHelp />
+            <LegalAid compact />
           </div>
         </div>
+      </section>
+
+      {/* latest reported judgments */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-5 pt-12">
+        <div className="flex items-baseline justify-between border-b-2 border-ink pb-2">
+          <h2 className="serif text-xl font-semibold">Latest Supreme Court judgments</h2>
+          <Link href="/judgments/" className="text-sm link">All judgments</Link>
+        </div>
+        <ol className="divide-y divide-[var(--line-2)] grid md:grid-cols-2 md:gap-x-10 md:divide-y-0">
+          {(s.latest ?? []).slice(0, 6).map((j) => (
+            <li key={j.id} className="py-3 grid grid-cols-[4.5rem_1fr] gap-3 items-baseline md:border-b md:border-[var(--line-2)]">
+              <span className="num text-xs text-muted">{fmtDate(j.d)}</span>
+              <span className="min-w-0">
+                <Link className="font-medium text-ink hover:text-accent leading-snug line-clamp-2 break-words" href={`/judgment/?id=${j.id}`}>{j.t}</Link>
+                <span className="block text-xs text-muted mt-0.5">{j.cite}, {j.area}. {OUTCOME_LABEL[j.o] ?? j.o}, {j.n} counsel</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {/* baseline explainer */}
       <section className="max-w-6xl mx-auto px-4 sm:px-5 py-14 grid lg:grid-cols-[1fr_1fr] gap-12 items-center border-b rule">
         <div>
-          <h2 className="serif text-2xl sm:text-3xl font-semibold">The side represented explains most of a raw success rate</h2>
-          <p className="text-ink-2 mt-4 leading-relaxed">
+          <h2 className="serif text-2xl sm:text-3xl font-semibold">Why we compare with a baseline</h2>
+          <p className="text-ink text-[17px] mt-4 leading-relaxed">
+            A raw win rate mostly tells you which side an advocate usually acts for, not how they did. So every record here is shown next to
+            the usual result for the same side.
+          </p>
+          <p className="text-ink-2 mt-3 leading-relaxed">
             Reported judgments are largely matters the Court admitted for full hearing, and most such appeals are allowed. Counsel for
             appellants and petitioners obtain a favourable outcome in {pct(pet)} of scored judgments; counsel for respondents in{" "}
             {pct(1 - pet)}. A standing counsel who mostly defends the State would appear weak on a raw percentage regardless of ability.
@@ -106,7 +102,7 @@ export default function Home() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-line border rule">
           {[
             ["/judgments/", "Search judgments", `${s.judgments.toLocaleString("en-IN")} Supreme Court judgments since ${s.years[0]}, with counsel for every side.`],
-            ["/high-courts/", "High Courts", `${hc.cases.toLocaleString("en-IN")} High Court cases and ${hc.profiles.toLocaleString("en-IN")} advocate profiles.`],
+            ["/high-courts/", "High Courts", `${hcdb.cases.toLocaleString("en-IN")} High Court cases from all 25 High Courts, with ${hcdb.advocates.toLocaleString("en-IN")} advocates.`],
             ["/insights/", "Insights", "How the Court, its bar and its caseload have changed since 1950."],
             ["/open-data/", "Open data", "Download the advocate statistics and judgment index for your own research."],
           ].map(([href, title, body]) => (

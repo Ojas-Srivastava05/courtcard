@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import GuideChat from "@/components/GuideChat";
 
-/** Floating "Find the right court" button that opens the guide in a panel (full screen on phones). Closed by default. */
-export default function GuideLauncher() {
+/** Opens the guide in a panel (full screen on phones). Closed by default.
+ *  Inline (default): a card with a button, for the home page's slot. floating: a corner button for any page. */
+export default function GuideLauncher({ floating = false }: { floating?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -19,11 +20,19 @@ export default function GuideLauncher() {
 
   return (
     <>
-      {!open && (
+      {floating ? (!open && (
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
           className="fixed z-40 bottom-4 right-4 sm:bottom-6 sm:right-6 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
           <span aria-hidden>⚖</span> Need a lawyer? Ask the guide
         </button>
+      )) : (
+        <div className="card px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="text-sm text-ink-2 flex-1">
+            <span className="font-medium text-ink">Not sure which court or what to do next?</span> Describe your problem in English or Hindi.
+            The guide suggests the usual court, the general next step, and advocates with recorded cases there.
+          </div>
+          <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="btn btn-primary shrink-0">Ask the guide</button>
+        </div>
       )}
       {open && (
         <div role="dialog" aria-modal="false" aria-label="Courtcard guide"

@@ -20,7 +20,7 @@ ENV = os.environ.get
 PROVIDER = ENV("GUIDE_PROVIDER") or ("openai" if ENV("GUIDE_LLM_BASE_URL") else "bedrock")
 BASE_URL = (ENV("GUIDE_LLM_BASE_URL") or "").rstrip("/")
 MODEL = ENV("GUIDE_LLM_MODEL") or ENV("MODEL_ID", "in.anthropic.claude-haiku-5-5")
-# Extra request fields, e.g. {"reasoning_effort": "none"} (Gemini) / {"reasoning_effort": "minimal"} (OpenAI) /
+# Extra request fields, e.g. {"reasoning_effort": "minimal"} (Gemini 3 / OpenAI) /
 # {"thinking": {"type": "disabled"}} (Bedrock Claude).
 EXTRA = json.loads(ENV("GUIDE_LLM_EXTRA") or ENV("MODEL_EXTRA") or "{}")
 MAX_TOKENS_PARAM = ENV("GUIDE_LLM_MAX_TOKENS_PARAM", "max_tokens")  # OpenAI reasoning models: max_completion_tokens
@@ -33,7 +33,13 @@ _bedrock = None
 
 
 class ProviderError(Exception):
-    """Carries only a short, key-free description safe to log."""
+    """Carries only a short, key-free description safe to log. .code is the HTTP status when there is one."""
+    def __init__(self, msg, code=None):
+        super().__init__(msg)
+        self.code = code
+
+
+_extra = {"ok": True}  # set False if the provider rejects EXTRA (e.g. a reasoning_effort value the model lacks)
 
 
 def ready():
@@ -78,7 +84,7 @@ def _post(body):
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             _key.update(value=None, checked=0.0)  # re-read the parameter next time (key may have been rotated)
-        raise ProviderError(f"http {e.code}") from None  # body not logged: some providers echo part of the key
+        raise ProviderError(f"http {e.code}", e.code) from None  # body not logged: some providers echo part of the key
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         raise ProviderError(type(e).__name__) from None
 
@@ -89,8 +95,15 @@ def _openai(system, messages, tools, max_tokens, max_calls, run_tool):
     msgs = [{"role": "system", "content": system}] + [{"role": m["role"], "content": m["text"]} for m in messages]
     usage, text = {"in": 0, "out": 0, "calls": 0}, ""
     for i in range(max_calls):
-        body = {"model": MODEL, "messages": msgs, "tools": fns, MAX_TOKENS_PARAM: max_tokens, **EXTRA}
-        r = _post(body)
+        body = {"model": MODEL, "messages": msgs, "tools": fns, MAX_TOKENS_PARAM: max_tokens, **(EXTRA if _extra["ok"] else {})}
+        try:
+            r = _post(body)
+        except ProviderError as e:
+            if e.code != 400 or not EXTRA or not _extra["ok"]:
+                raise
+            print(json.dumps({"event": "extra_rejected", "extra": list(EXTRA)}))  # retry once without it, remember
+            _extra["ok"] = False
+            r = _post({k: v for k, v in body.items() if k not in EXTRA})
         u = r.get("usage") or {}
         usage["in"] += u.get("prompt_tokens", 0)
         usage["out"] += u.get("completion_tokens", 0)  # includes reasoning tokens where the provider reports them

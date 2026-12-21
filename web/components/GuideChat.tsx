@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 const ENDPOINT = process.env.NEXT_PUBLIC_GUIDE_URL || "";
 const STORE = "courtcard-guide-v1";
 const MAX_CHARS = 700;
+/** Who processes the messages. Keep in step with the backend's provider (infra/guide/deploy.sh). */
+const PROCESSOR = "Messages are processed by Google's Gemini API to write a reply and are not stored by Courtcard.";
 
 type Advocate = { name: string; court: string; href: string; cases: number; cases_label: string; total: number; years: string; tags: string[]; basis?: string };
 type Aid = { label: string; value: string };
@@ -111,10 +113,11 @@ export default function GuideChat({ compact = false }: { compact?: boolean }) {
           <p className="mt-1.5">{note}</p>
           <ul className="mt-1.5 space-y-0.5">{aid.map((a) => <li key={a.label}>{a.label}: <span className="text-ink-2">{a.value}</span></li>)}</ul>
           <p className="mt-1.5">
-            Privacy: your messages are sent to an AI model run by an outside provider only to write a reply. Courtcard does not store or log them;
-            it keeps only anonymous daily counters to limit use. Please leave out names, phone numbers and case numbers.
+            Privacy: Courtcard does not store or log your messages; it keeps only anonymous daily counters to limit use. Please leave out names,
+            phone numbers and case numbers.
           </p>
         </details>
+        <p className="text-[11px] text-muted mb-1.5">{PROCESSOR}</p>
         <form onSubmit={(e) => { e.preventDefault(); send(draft); }} className="flex gap-2 items-end">
           <label htmlFor={compact ? "guide-input-c" : "guide-input"} className="sr-only">Describe your problem</label>
           <textarea

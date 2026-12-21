@@ -33,7 +33,7 @@ advocates were listed, never their names or figures, so it cannot invent or embe
 
 | Guard | Value | Effect |
 |---|---|---|
-| Max output tokens per model call | 700 | |
+| Max output tokens per model call | 1,200 | Gemini 3 thinking tokens count as output, so this covers thinking plus the answer |
 | Model calls per turn | 3 | one tool round plus the answer |
 | Message length / conversation | 700 chars / 6 user turns | longer chats are asked to start again |
 | Per visitor per day | 25 messages | salted, daily-rotating hash of the IP; the IP is never stored |
@@ -43,15 +43,17 @@ advocates were listed, never their names or figures, so it cannot invent or embe
 | DynamoDB | provisioned 4 WCU / 1 RCU | a flood is throttled, not billed |
 | Logs | 7 days, counts and cost only | no conversation text is logged |
 
-Prices used for the ceiling are set slightly above list price (`PRICE_IN_PER_M` 0.15, `PRICE_OUT_PER_M` 0.75 USD);
-check the Bedrock price for Claude Haiku 5.5 in ap-south-1 and adjust in `deploy.sh` if it differs.
+Prices used for the ceiling are set slightly above list price (`PRICE_IN_PER_M` 1.65, `PRICE_OUT_PER_M` 8.25 USD
+for Gemini 3.8 Flash from 1 Jan 2027, list $1.50 / $7.50 plus 10%); adjust in `deploy.sh` if the list price differs.
 Reserved concurrency cannot be set above 0 while the account's concurrency limit is 10 (AWS keeps 10 unreserved);
 the account limit itself caps the guide at 10 parallel requests.
 
 ## Wiring the site
 
 Set the repository variable `GUIDE_URL` to the Function URL printed by `deploy.sh`. The nightly build passes it
-as `NEXT_PUBLIC_GUIDE_URL`. Unset, the guide shows the legal-aid contacts and a "not switched on" note.
+as `NEXT_PUBLIC_GUIDE_URL`. `FEATURES.guide` is on only when that value is set, which shows the home-page card
+(and `<GuideLauncher floating />` wherever it is placed). Unset, the launcher stays hidden and `/guide/` shows the legal-aid contacts and a
+"not switched on" note.
 Allowed origins: https://ojas-srivastava05.github.io, https://courtcard-ten.vercel.app, http://localhost:3000,
 http://127.0.0.1:3000 (edit `ORIGINS` in `deploy.sh` to add the S3 copy once it has a stable origin).
 
@@ -59,14 +61,18 @@ http://127.0.0.1:3000 (edit `ORIGINS` in `deploy.sh` to add the S3 copy once it 
 
 Set at deploy time (exported values win, otherwise the function's current values are kept):
 
-| Variable | Gemini Flash (default) | OpenAI mini | Bedrock |
+| Variable | Gemini 3.8 Flash (default) | OpenAI mini | Bedrock |
 |---|---|---|---|
 | `GUIDE_PROVIDER` | `openai` | `openai` | `bedrock` |
 | `GUIDE_LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | `https://api.openai.com/v1` | |
-| `GUIDE_LLM_MODEL` | `gemini-2.5-flash` | `gpt-5-mini` | (uses `MODEL_ID`) |
-| `GUIDE_LLM_EXTRA` | `{"reasoning_effort": "none"}` | `{"reasoning_effort": "minimal"}` | |
+| `GUIDE_LLM_MODEL` | `gemini-3.8-flash` | `gpt-5-mini` | (uses `MODEL_ID`) |
+| `GUIDE_LLM_EXTRA` | `{"reasoning_effort": "minimal"}` | `{"reasoning_effort": "minimal"}` | |
 | `GUIDE_LLM_MAX_TOKENS_PARAM` | `max_tokens` | `max_completion_tokens` | |
-| `PRICE_IN_PER_M` / `PRICE_OUT_PER_M` | `0.33` / `2.75` | `0.28` / `2.20` | `0.15` / `0.75` |
+| `MAX_TOKENS` | `1200` | | |
+| `PRICE_IN_PER_M` / `PRICE_OUT_PER_M` | `1.65` / `8.25` | `0.28` / `2.20` | `0.15` / `0.75` |
+
+Gemini 3 models always think; `reasoning_effort: "minimal"` keeps that short. If a provider rejects the extra
+fields with HTTP 400, the function retries once without them. A provider 429 is answered as "busy".
 
 The API key is never in code, env vars or logs. The owner stores it once:
 `aws ssm put-parameter --profile kohra --region ap-south-1 --name /courtcard/guide/llm-key --type SecureString --value "<key>"`

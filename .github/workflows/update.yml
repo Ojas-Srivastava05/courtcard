@@ -174,7 +174,9 @@ jobs:
         run: |
           sleep 20
           for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); echo "$p $code"; test "$code" = 200
+            # Pages can answer 503 for a few seconds right after a deploy: retry before calling it a failure
+            for i in 1 2 3 4 5; do code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); [ "$code" = 200 ] && break; sleep 10; done
+            echo "$p $code"; test "$code" = 200
           done
 
   report-failure:

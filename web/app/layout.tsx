@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { IBM_Plex_Serif, IBM_Plex_Sans } from "next/font/google";
+import { IBM_Plex_Serif, IBM_Plex_Sans, IBM_Plex_Sans_Devanagari } from "next/font/google";
 import Search from "@/components/Search";
+import NavLinks from "@/components/NavLinks";
+import { LangToggle } from "@/lib/i18n";
 import "./globals.css";
 import summary from "@/data/summary.json";
 import hcSummary from "@/data/hc_summary.json";
 
 const serif = IBM_Plex_Serif({ variable: "--font-serif", subsets: ["latin"], weight: ["500", "600"], display: "swap" });
 const body = IBM_Plex_Sans({ variable: "--font-body", subsets: ["latin"], weight: ["400", "500", "600"], display: "swap" });
-
-const NAV: [string, string][] = [
-  ["/rankings/", "Rankings"], ["/judgments/", "Judgments"], ["/high-courts/", "High Courts"],
-  ["/insights/", "Insights"], ["/compare/", "Compare"], ["/methodology/", "Methodology"], ["/about/", "About"],
-];
+// Hindi pages only: not preloaded, so the browser downloads it only when Devanagari text is shown.
+const deva = IBM_Plex_Sans_Devanagari({ variable: "--font-deva", subsets: ["devanagari"], weight: ["400", "500", "600"], display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: { default: "Courtcard: Advocate records from the Supreme Court and High Courts of India", template: "%s | Courtcard" },
@@ -26,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${serif.variable} ${body.variable} antialiased`}>
+    <html lang="en" className={`${serif.variable} ${body.variable} ${deva.variable} antialiased`}>
       <body className="min-h-screen flex flex-col">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 btn">Skip to content</a>
         <header className="bg-panel border-b rule sticky top-0 z-20">
@@ -35,15 +34,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span aria-hidden className="w-6 h-6 rounded-[2px] bg-accent text-white grid place-items-center serif text-sm font-semibold">C</span>
               <span className="serif text-[1.35rem] font-semibold tracking-tight text-ink">Courtcard</span>
             </Link>
-            <nav className="hidden lg:flex gap-5 text-sm text-ink-2" aria-label="Main">
-              {NAV.map(([h, l]) => <Link key={h} href={h} className="hover:text-accent py-4">{l}</Link>)}
+            <nav className="hidden xl:flex gap-5 text-sm text-ink-2" aria-label="Main">
+              <NavLinks className="hover:text-accent py-4" />
             </nav>
             <div className="ml-auto flex-1 min-w-0 max-w-xs">
               <Search />
             </div>
+            <LangToggle />
           </div>
-          <nav className="lg:hidden border-t rule flex gap-5 px-4 sm:px-5 h-10 items-center text-sm text-ink-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none]" aria-label="Main">
-            {NAV.map(([h, l]) => <Link key={h} href={h} className="hover:text-accent">{l}</Link>)}
+          <nav className="xl:hidden border-t rule flex gap-5 px-4 sm:px-5 h-10 items-center text-sm text-ink-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none]" aria-label="Main">
+            <NavLinks className="hover:text-accent py-2 shrink-0" />
           </nav>
         </header>
         <main id="main" className="flex-1 min-w-0">{children}</main>
@@ -52,11 +52,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div>
               <div className="serif text-lg font-semibold text-ink mb-2">Courtcard</div>
               <p>
-                An independent statistical record of appearances in reported judgments of the Supreme Court of India ({summary.years[0]}–{summary.years[1]})
+                A free, independent record of appearances in reported judgments of the Supreme Court of India ({summary.years[0]}–{summary.years[1]})
                 and in High Court cases. Not affiliated with any court or Bar body. It does not assess professional competence and is not legal advice.
               </p>
             </div>
             <div className="grid gap-1.5 content-start">
+              <Link href="/find/" className="hover:text-ink">Find advocates for a kind of case</Link>
+              <Link href="/track/" className="hover:text-ink">Track a case</Link>
+              <Link href="/help/" className="hover:text-ink">Help: court records in plain words</Link>
               <Link href="/rankings/" className="hover:text-ink">Rankings</Link>
               <Link href="/high-courts/" className="hover:text-ink">High Courts</Link>
               <Link href="/compare/" className="hover:text-ink">Compare advocates</Link>

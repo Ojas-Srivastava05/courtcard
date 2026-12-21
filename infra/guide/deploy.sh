@@ -77,10 +77,13 @@ cur = json.loads(os.environ.get("CURRENT") or "{}") or {}
 defaults = {
     "GUIDE_PROVIDER": "openai",
     "GUIDE_LLM_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "GUIDE_LLM_MODEL": "gemini-2.5-flash",
-    "GUIDE_LLM_EXTRA": '{"reasoning_effort": "none"}',
+    # Gemini 3 models always think; thinking tokens count as output, so MAX_TOKENS covers thinking + answer.
+    "GUIDE_LLM_MODEL": "gemini-3.8-flash",
+    "GUIDE_LLM_EXTRA": '{"reasoning_effort": "minimal"}',
     "GUIDE_LLM_MAX_TOKENS_PARAM": "max_tokens",
-    "PRICE_IN_PER_M": "0.33", "PRICE_OUT_PER_M": "2.75",
+    "MAX_TOKENS": "1200",
+    # Paid list price from 1 Jan 2027 ($1.50 in / $7.50 out per million) plus 10%.
+    "PRICE_IN_PER_M": "1.65", "PRICE_OUT_PER_M": "8.25",
     "DAY_USD": "0.30", "MONTH_USD": "8.00", "IP_MSGS": "25", "DAY_MSGS": "1000",
 }
 v = {k: os.environ.get(k) or cur.get(k) or d for k, d in defaults.items()}

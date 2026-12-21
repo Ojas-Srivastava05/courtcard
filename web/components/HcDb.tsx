@@ -8,12 +8,8 @@ import Avatar from "@/components/Avatar";
 type Row = { slug: string; name: string; court: string; apps: number; w: number; l: number; p: number; first_year: number; last_year: number };
 type Court = { code: string; name: string; slug: string; cases: number; advocates: number; from: number | null; to: number | null };
 
-/** "High Court for State of Telangana" / "PATNA HIGH COURT" -> "Telangana" / "Patna" */
-export function courtShort(n: string) {
-  let s = n.trim().replace(/^(the\s+)?high\s+court\s+(of|for)\s+(the\s+)?(state\s+of\s+)?/i, "").replace(/\s+high\s+court\b.*$/i, "").split(" at ")[0].trim();
-  if (s === s.toUpperCase() || s === s.toLowerCase()) s = s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bAnd\b/g, "and");
-  return s;
-}
+import { courtShort } from "@/lib/fmt";
+export { courtShort };
 
 export default function HcDb({ courts }: { courts: Court[] }) {
   const [rows, setRows] = useState<Row[] | null>(null);

@@ -28,15 +28,15 @@ from prompt import SYSTEM, TOOLS
 
 ENV = os.environ.get
 TABLE = ENV("TABLE", "courtcard-guide-limits")
-PRICE_IN = float(ENV("PRICE_IN_PER_M", "0.15"))     # USD per million input tokens of the chosen model (a little above list)
-PRICE_OUT = float(ENV("PRICE_OUT_PER_M", "0.75"))   # USD per million output tokens (incl. reasoning tokens)
+PRICE_IN = float(ENV("PRICE_IN_PER_M", "1.65"))     # USD per million input tokens of the chosen model (a little above list)
+PRICE_OUT = float(ENV("PRICE_OUT_PER_M", "8.25"))   # USD per million output tokens (incl. reasoning tokens)
 DAY_USD = float(ENV("DAY_USD", "0.30"))
 MONTH_USD = float(ENV("MONTH_USD", "8.00"))
 DAY_MSGS = int(ENV("DAY_MSGS", "1000"))
 IP_MSGS = int(ENV("IP_MSGS", "25"))
 KILL_HITS_DAY = int(ENV("KILL_HITS_DAY", "8000"))
 KILL_HITS_CONTAINER = int(ENV("KILL_HITS_CONTAINER", "3000"))
-MAX_TOKENS = int(ENV("MAX_TOKENS", "700"))
+MAX_TOKENS = int(ENV("MAX_TOKENS", "1200"))
 MAX_CALLS = 3
 MAX_USER_TURNS = 6
 MAX_USER_CHARS = 700
@@ -65,7 +65,7 @@ MSG = {
     "limited": "You have reached today's limit for the guide. Please come back tomorrow. For free legal help now, call the NALSA helpline 15100.\n\nआज के लिए आपकी सीमा पूरी हो गई है। कृपया कल आएँ। मुफ़्त कानूनी सहायता: NALSA हेल्पलाइन 15100।",
     "too_long": "This conversation has become long. Please start a new chat and describe your situation in a few lines.\n\nयह बातचीत लंबी हो गई है। कृपया नई बातचीत शुरू करें।",
     "unavailable": "The guide is not available right now. Please try again later. For free legal help, call the NALSA helpline 15100.\n\nगाइड अभी उपलब्ध नहीं है। मुफ़्त कानूनी सहायता: NALSA हेल्पलाइन 15100।",
-    "busy": "The guide is busy. Please try again in a minute.",
+    "busy": "The guide is busy. Please try again in a minute. For free legal help, call the NALSA helpline 15100.\n\nगाइड अभी व्यस्त है। कृपया एक मिनट बाद कोशिश करें।",
 }
 
 
@@ -238,7 +238,7 @@ def handler(event, context):
                                    MAX_TOKENS, MAX_CALLS, lambda name, args: run_tool(name, args, cards))
     except llm.ProviderError as e:
         print(json.dumps({"event": "model_error", "provider": llm.PROVIDER, "error": str(e)[:120]}))
-        status = "unavailable"
+        status = "busy" if e.code == 429 else "unavailable"  # 429: the provider's rate limit (e.g. Gemini free tier)
     actual = micro((usage["in"] * PRICE_IN + usage["out"] * PRICE_OUT) / 1e6)
     try:
         add(f"g#{day}", ttl_day, "ADD c :d", {":d": n(actual - reserve)})
@@ -247,6 +247,8 @@ def handler(event, context):
         pass  # the reservation stays: errs on the side of spending less
     print(json.dumps({"event": "turn", "provider": llm.PROVIDER, "model": llm.MODEL, "status": status, "calls": usage["calls"], "in": usage["in"], "out": usage["out"],
                       "usd": actual / 1e6, "cards": len(cards), "ms": int((time.time() - t0) * 1000)}))
+    if status == "busy":
+        return canned("busy", 429)
     if status != "ok" or not text:
         return canned("unavailable")
     return resp(200, {"status": "ok", "reply": text, "advocates": cards, "remaining": left,
