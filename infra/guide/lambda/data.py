@@ -90,12 +90,12 @@ def _hc_top(code):
     return sorted(seen.values(), key=lambda r: r["apps"], reverse=True)[:MAX_ROWS]
 
 
-def _try(f, attempts=2):
+def _try(f, attempts=3):
     for i in range(attempts):
         try:
             return f()
         except Exception:
-            time.sleep(0.3)
+            time.sleep(0.3 + i)  # a cold database can miss the first try
     return None
 
 

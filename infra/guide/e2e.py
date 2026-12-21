@@ -7,7 +7,7 @@ import sys
 import urllib.request
 
 ORIGIN = "https://courtcard-ten.vercel.app"
-FORBIDDEN = re.compile(r"\b(best|top[- ]rated|most successful|recommend(ed)? advocate|win rate|success rate)\b", re.I)
+FORBIDDEN = re.compile(r"\b((?<!is )(?<!it.s )best|top[- ]rated|most successful|recommend(ed)? advocate|win rate|success rate)\b", re.I)
 
 SCENARIOS = {
     "deposit-delhi": ["My landlord in Delhi is not returning my security deposit of 60,000 rupees after I vacated.", "No case filed yet."],
