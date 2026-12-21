@@ -2,7 +2,7 @@
 
 Instance hours come from the Auto Scaling group's activity history (kept six weeks): each instance from its launch to its
 termination (or now). Prices are deliberately pessimistic: spot at the highest recent price of the listed types, on-demand
-at the c7g.2xlarge list price in Mumbai. S3 requests and storage are added from the published object counts.
+at the c7i-flex.large / m7i-flex.large list price in Mumbai. The estimate covers EC2 and EBS only.
 Exits 2 when the estimate passes HC_COST_CAP (default 50 USD) so scripts can stop.
 """
 import datetime as dt, json, os, subprocess, sys

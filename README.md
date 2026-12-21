@@ -208,6 +208,11 @@ Through: Mr. X, Advocate"*, *"PETITIONER: … BY ADV X"*), label first (*"For th
 *"MS X(3206) for the Appellant(s)"*). `hc_counsel.py` handles all three and drops judges, places, designations and
 prose; on a 1,000-order sample from all 25 courts it finds counsel in 83% of orders.
 
+The same parser also writes a static, sharded JSON copy of every High Court year to S3
+(`pipeline/hc_s3.py`, format in [`docs/hc-data-v1.md`](docs/hc-data-v1.md)). That copy is what lifts the
+500 MB Supabase limit. The live site still reads High Court profiles from Postgres until hosting is pointed
+at `courtcard/hc-data/v1/`.
+
 **The site** is a static Next.js export on GitHub Pages. The 400 busiest Supreme Court advocates get prebuilt pages;
 the long tail renders in the browser from JSON. High Court profiles and cases are read live from Supabase with a
 publishable key that row-level security limits to reads; the advocate list is exported to static JSON nightly.
@@ -265,17 +270,21 @@ courtcard/
 │   ├── hc.py             High Court advocates from e-Courts case details
 │   ├── hc_counsel.py     counsel from High Court judgment and order PDFs (all layouts)
 │   ├── hc_load.py        stream HC PDF archives → Supabase, newest first, within a size budget
+│   ├── hc_s3.py          HC orders → static sharded JSON in S3 (see docs/hc-data-v1.md)
 │   ├── build.py          baselines, era disambiguation, profiles, opposing counsel → JSON
 │   ├── check.py          sanity gate: never publish a build that lost data
 │   ├── corrections.json  manual merges and exclusions, applied on every build
 │   ├── test_extract.py   parser tests across all report layouts
+│   ├── causelists/       daily cause lists from High Courts that publish them openly
 │   └── sample.py, eval_sample.py   per-decade samples to measure extraction coverage
 ├── web/                  Next.js App Router · static export · Tailwind
-│   ├── app/              home · rankings · advocates · high-courts · compare · methodology · about
-│   ├── components/       profile views, case lists, rankings, comparison, search
+│   ├── app/              home · rankings · advocates · high-courts · compare · cause lists · guide · methodology · about
+│   ├── components/       profile views, case lists, rankings, comparison, search, guide
 │   └── lib/              data loading, formatting, link helpers
 ├── deploy/aws.sh         optional S3 + CloudFront deploy
-└── docs/                 research notes and screenshots
+├── infra/hc-data/        EC2 batch, budget guard and weekly refresh for the static HC dataset
+├── infra/guide/          Lambda guide chatbot (see infra/guide/README.md)
+└── docs/                 research notes, hc-data-v1.md, cause-lists.md, and screenshots
 ```
 
 Generated data (`web/data`, `web/public/data`) and downloads (`data/`) are git-ignored; parsed records live on
@@ -309,10 +318,14 @@ Courtcard publishes facts about professionals by name, so it holds itself to a f
 - [x] **Updates itself every night**: only changed years are re-parsed; tests and a sanity gate guard every deploy
 - [x] **All 25 High Courts**, with counsel read from the judgments and orders themselves, loaded nightly into Postgres
       newest years first; plus e-Courts registry records for Allahabad, Bombay and Madhya Pradesh
-- [ ] **Older High Court years.** The free database fits roughly the latest year or two of every High Court; a larger
-      plan (or a second project) would take the backfill further
+- [ ] **Older High Court years.** The free database fits roughly the latest year or two of every High Court. A full-year
+      static copy is being built in S3 (`docs/hc-data-v1.md`); the site still reads Postgres until hosting points there
 - [x] **Name disambiguation**: era splitting for names reused decades apart, common-name flags, a public correction
       form and `corrections.json`
+- [x] **Open High Court cause lists** for courts that publish the daily list without a captcha or login, starting
+      with Telangana, Gauhati and Sikkim (`docs/cause-lists.md`)
+- [ ] **Guide chatbot.** The backend is deployed (`infra/guide`); the site shows it only when `GUIDE_URL` is set
+      and answers once the owner stores the model key in SSM `/courtcard/guide/llm-key`
 - [ ] **Daily orders and records of proceedings from sci.gov.in.** These sit behind a captcha, and Courtcard will not
       bypass it. The pipeline is ready to take them as another source if the Registry grants bulk access.
 - [ ] **Bar Council and Advocate-on-Record rolls.** Not published in a reusable form; if they are, they would replace

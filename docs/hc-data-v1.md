@@ -154,6 +154,8 @@ changed and removes itself. Run it by hand with `AWS_PROFILE=kohra infra/hc-data
 counted) with alerts at 50/80% (SNS `courtcard-budget-alerts`) and at 100% (SNS `courtcard-budget-stop`), where a budget
 action attaches the deny-all policy `courtcard-deny-all` to the Courtcard roles and the Lambda `courtcard-budget-stop`
 sets Courtcard Auto Scaling groups to zero and terminates Courtcard instances. Instances also power off after 48 hours
-whatever happens, and the group stops itself after 40 boots in a day. `infra/hc-data/launch.sh status` prints a
-running cost estimate that does not wait for billing data. To lift the stop after raising the budget:
+whatever happens, and the group stops itself after 40 boots in a day. `infra/hc-data/launch.sh status` prints
+running instances, archives parsed / pending, and a cost estimate that does not wait for billing data. The nightly
+GitHub workflow keeps loading recent years into Supabase for the live site; it does not run this S3 backfill.
+To lift the stop after raising the budget:
 `aws iam detach-role-policy --role-name <role> --policy-arn arn:aws:iam::333347373216:policy/courtcard-deny-all`.

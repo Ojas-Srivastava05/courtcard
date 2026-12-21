@@ -100,5 +100,7 @@ EOF
   status)
     aws ec2 describe-instances --filters Name=tag:project,Values=courtcard Name=instance-state-name,Values=pending,running \
       --query 'Reservations[].Instances[].[InstanceId,InstanceType,InstanceLifecycle||`on-demand`,LaunchTime,State.Name]' --output text
+    PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python
+    $PY pipeline/hc_s3.py status || true
     python3 infra/hc-data/cost.py || true ;;
 esac
