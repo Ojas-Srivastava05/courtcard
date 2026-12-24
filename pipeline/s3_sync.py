@@ -30,6 +30,12 @@ def md5(path):
     return h.hexdigest()
 
 
+# Published into the same prefix by other jobs, never part of the site build: the sync must not remove these.
+KEEP = ("hc-data/",)
+# A build that would remove more than this many files is far more likely a mistake than a real change.
+MAX_REMOVE = 5000
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root"); ap.add_argument("--bucket", required=True); ap.add_argument("--prefix", default="")
@@ -53,7 +59,11 @@ def main():
     with cf.ThreadPoolExecutor(a.workers) as ex:
         sums = dict(zip(local, ex.map(md5, local.values())))
     changed = [k for k in local if remote.get(k) != sums[k]]
-    gone = [k for k in remote if k not in local]
+    keep = tuple(prefix + k for k in KEEP)
+    gone = [k for k in remote if k not in local and not k.startswith(keep)]
+    if len(gone) > MAX_REMOVE:
+        print(f"::warning::sync would remove {len(gone)} files (limit {MAX_REMOVE}); none removed", file=sys.stderr)
+        gone = []
     print(f"{len(local)} files, {len(changed)} changed, {len(gone)} removed (hashed in {time.time()-t:.0f}s)", file=sys.stderr)
 
     def put(key):
