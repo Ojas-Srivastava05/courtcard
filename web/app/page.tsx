@@ -102,7 +102,7 @@ export default function Home() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-line border rule">
           {[
             ["/judgments/", "Search judgments", `${s.judgments.toLocaleString("en-IN")} Supreme Court judgments since ${s.years[0]}, with counsel for every side.`],
-            ["/high-courts/", "High Courts", `${hcdb.cases.toLocaleString("en-IN")} High Court cases from all 25 High Courts, with ${hcdb.advocates.toLocaleString("en-IN")} advocates.`],
+            ["/high-courts/", "High Courts", `${hcdb.cases.toLocaleString("en-IN")} High Court cases from all 25 High Courts, with ${hcdb.listed.toLocaleString("en-IN")} advocate profiles.`],
             ["/insights/", "Insights", "How the Court, its bar and its caseload have changed since 1950."],
             ["/open-data/", "Open data", "Download the advocate statistics and judgment index for your own research."],
           ].map(([href, title, body]) => (

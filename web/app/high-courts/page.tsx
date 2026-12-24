@@ -4,7 +4,7 @@ import HighCourts from "@/components/HighCourts";
 import HcDb from "@/components/HcDb";
 import dbRaw from "@/data/hcdb_summary.json";
 
-type HcDbSummary = { cases: number; advocates: number; courts: { code: string; name: string; slug: string; cases: number; advocates: number; from: number | null; to: number | null }[] };
+type HcDbSummary = { cases: number; advocates: number; listed: number; min_listed: number; courts: { code: string; name: string; slug: string; cases: number; advocates: number; from: number | null; to: number | null }[] };
 const db = dbRaw as unknown as HcDbSummary;   // may be empty when the database was unreachable at build time
 
 export const metadata: Metadata = { title: "High Courts", description: "Advocate appearances and outcomes in Indian High Courts, from the e-Courts registry." };
@@ -18,7 +18,7 @@ export default function Page() {
       <h1 className="serif text-3xl sm:text-4xl font-semibold">High Court advocates</h1>
       {db.cases > 0 && <><p className="text-ink-2 mt-3 max-w-[68ch]">
         {fmt(db.cases)} cases from {loaded} High Courts, read from the judgments and orders themselves, with{" "}
-        {fmt(db.advocates)} advocates named as counsel. New orders are added every night, newest years first; every order of a case is merged into one
+        {fmt(db.listed)} advocate profiles (one for each spelling of a name in each court, with {db.min_listed} or more cases). New orders are added as the open dataset publishes them; every order of a case is merged into one
         record by its CNR number, and each case links to its latest order.
         {loaded < 25 && <> The remaining {25 - loaded} of India&rsquo;s 25 High Courts are being loaded and will appear here as their orders are read.</>}
       </p>

@@ -7,7 +7,7 @@
 ### A public record of advocates before the Supreme Court of India and the High Courts
 
 Appearances, roles and case outcomes for every advocate named in **43,600 Supreme Court judgments since 1950**<br />
-and **over 6 lakh High Court cases across all 25 High Courts**, each outcome measured against a fair baseline for the side represented.<br />
+and **over 1.8 crore High Court cases across all 25 High Courts**, each outcome measured against a fair baseline for the side represented.<br />
 <sub>Rebuilt automatically every night from the open court datasets. No one has to press a button.</sub>
 
 <br />
@@ -106,8 +106,8 @@ to the judgment it came from.
     </td>
     <td width="50%" valign="top">
       <h4>High Courts</h4>
-      Every High Court: counsel are read from the judgments and orders themselves (6,00,000+ cases so far, newest
-      first, more every night), plus 7,96,960 registry cases. Search any advocate, open a profile with opponents and
+      Every High Court: counsel are read from the judgments and orders themselves (1,83,00,000+ cases,
+      every year in the open dataset), plus 7,96,960 registry cases. Search any advocate, open a profile with opponents and
       co-counsel, or open a case by its CNR number.
     </td>
   </tr>
@@ -133,9 +133,9 @@ to the judgment it came from.
 | Advocate profiles (2+ appearances) | **25,045** |
 | Period | **1950 – 2026** |
 | **High Courts** | |
-| Cases read from judgment and order PDFs | **6,00,000+** |
+| Cases read from judgment and order PDFs | **1,83,00,000+** (counsel named in 1,26,00,000+) |
 | Courts | **All 25 High Courts** |
-| Advocates named as counsel | **2,10,000+** |
+| Names read as counsel | **17,00,000+** spellings; 4,39,000+ with three or more cases have a profile |
 | Registry cases (e-Courts case details) | **7,96,960** (Allahabad, Bombay, Madhya Pradesh) |
 
 </div>
@@ -210,11 +210,11 @@ prose; on a 1,000-order sample from all 25 courts it finds counsel in 83% of ord
 
 The same parser also writes a static, sharded JSON copy of every High Court year to S3
 (`pipeline/hc_s3.py`, format in [`docs/hc-data-v1.md`](docs/hc-data-v1.md)). That copy is what lifts the
-500 MB Supabase limit. The live site still reads High Court profiles from Postgres until hosting is pointed
-at `courtcard/hc-data/v1/`.
+500 MB Supabase limit, and it is what the live site reads (`courtcard/hc-data/v1/`), rebuilt every Sunday on an
+AWS spot instance. Postgres holds the newest cases between rebuilds and is the fallback.
 
-**The site** is a static Next.js export on GitHub Pages. The 400 busiest Supreme Court advocates get prebuilt pages;
-the long tail renders in the browser from JSON. High Court profiles and cases are read live from Supabase with a
+**The site** is a static Next.js export on AWS (S3 and CloudFront), with a backup on GitHub Pages. The 400 busiest Supreme Court advocates get prebuilt pages;
+the long tail renders in the browser from JSON. High Court profiles and cases are read from the static copy, falling back to Supabase with a
 publishable key that row-level security limits to reads; the advocate list is exported to static JSON nightly.
 
 <br />
@@ -318,8 +318,7 @@ Courtcard publishes facts about professionals by name, so it holds itself to a f
 - [x] **Updates itself every night**: only changed years are re-parsed; tests and a sanity gate guard every deploy
 - [x] **All 25 High Courts**, with counsel read from the judgments and orders themselves, loaded nightly into Postgres
       newest years first; plus e-Courts registry records for Allahabad, Bombay and Madhya Pradesh
-- [ ] **Older High Court years.** The free database fits roughly the latest year or two of every High Court. A full-year
-      static copy is being built in S3 (`docs/hc-data-v1.md`); the site still reads Postgres until hosting points there
+- [x] **Every High Court year** in the open dataset, as a static copy on S3 (`docs/hc-data-v1.md`), rebuilt weekly
 - [x] **Name disambiguation**: era splitting for names reused decades apart, common-name flags, a public correction
       form and `corrections.json`
 - [x] **Open High Court cause lists** for courts that publish the daily list without a captcha or login, starting

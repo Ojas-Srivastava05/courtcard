@@ -130,13 +130,13 @@ export default function Methodology() {
       </p>
       <p className="mt-3">
         A second, larger High Court source is the judgments and orders themselves: the open dataset publishes the PDF of every order of
-        every High Court. Each night a slice of these archives is read, newest years first; only the first two pages of each order are
+        every High Court. Every year in the dataset has been read, and new archives are read as they appear; only the first two pages of each order are
         used, where courts print the appearances (&ldquo;For the Petitioner: &hellip;&rdquo;, &ldquo;Through: &hellip;, Advocate&rdquo;,
         &ldquo;BY ADVS.&rdquo;). In a sample of 1,000 orders from all 25 High Courts, counsel were found in 83% and a side in most of those.
         Every order of a case is merged into one record by its CNR number, so an advocate&rsquo;s count is of cases, not hearings. Advocates
         are grouped by spelling within one High Court; the same person in two courts has two profiles. Outcomes come from the disposal
-        recorded for the case and are scored only for allowed, dismissed and partly allowed matters. These records are stored in a database
-        and loaded live on the advocate and case pages.
+        recorded for the case and are scored only for allowed, dismissed and partly allowed matters. These records are published as
+        static files, rebuilt weekly, and loaded on the advocate and case pages; a database holds the newest cases between rebuilds.
       </p>
 
       <H>9. Updates and reproducibility</H>
