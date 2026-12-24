@@ -27,6 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hc_load  # noqa: E402
 from hc_counsel import HC_PARSER_VERSION  # noqa: E402
 from hc import hc_outcome  # noqa: E402
+from hc_kinds import KINDS, kind_of  # noqa: E402
+from hc_names import person  # noqa: E402
 
 REGION = "ap-south-1"
 SRC = "indian-high-court-judgments"
@@ -39,7 +41,7 @@ OUT = os.environ.get("HC_OUT", "courtcard/hc-data/v1/")
 FORMAT = 1
 MIN_LISTED = 3            # advocates with fewer cases get no profile file and are not in search (same as the site today)
 PROFILE_CASES = 1000      # newest cases kept in a profile file; totals and opponents count every case
-BUILD = 2                 # raise when the published files change shape, so the next worker builds again
+BUILD = 3                 # raise when the published files change shape, so the next worker builds again
 CNR_BITS = 14             # 16384 case shards
 STALE_CLAIM_S = 4 * 3600  # a claim older than this with no output is taken over (instance lost)
 OUTCOME = {"pet_win": "p", "res_win": "r", "partial": "h"}
@@ -362,6 +364,9 @@ def build_court(court, files, pub, spool, numbers, search, slugs_taken):
                     if r[k]:
                         c[i] = r[k]
             for n, side in r["k"]:
+                n = person(n)
+                if n is None:
+                    continue
                 k = re.sub(r"[^a-z]", "", n.lower())
                 spell[k][n] += 1
                 prev = c[8].get(k)
@@ -410,6 +415,31 @@ def build_court(court, files, pub, spool, numbers, search, slugs_taken):
                 a["last_year"] = y if a["last_year"] is None else max(a["last_year"], y)
             a["cases"].append(cnr)
     listed = {k for k, a in adv.items() if a["apps"] >= MIN_LISTED}
+    # who appears most in each kind of case, over every year; only advocates seen in the last three years are listed
+    kind_cases = collections.Counter()
+    tally = {k: {} for k in KINDS}       # kind -> advocate -> [cases, petitioner side, respondent side, favourable, unfavourable, partly]
+    for c in cases.values():
+        kind = kind_of(court, c[3])
+        if not kind:
+            continue
+        kind_cases[kind] += 1
+        o = OUTCOME.get(hc_outcome(c[5]))
+        for k, side in c[8].items():
+            x = tally[kind].setdefault(k, [0] * 6)
+            x[0] += 1
+            if side in "pr":
+                x[1 if side == "p" else 2] += 1
+                if o:
+                    x[5 if o == "h" else 3 if o == side else 4] += 1
+    recent = time.gmtime().tm_year - 3
+    kinds = {}
+    for kind in KINDS:
+        rows = sorted(((k, x) for k, x in tally[kind].items() if k in listed and (adv[k]["last_year"] or 0) >= recent),
+                      key=lambda kx: (-kx[1][0], adv[kx[0]]["slug"]))
+        keep = {k: x for part in (rows, [r for r in rows if r[1][1] > r[1][2]], [r for r in rows if r[1][2] > r[1][1]]) for k, x in part[:40]}
+        kinds[kind] = {"cases": kind_cases[kind], "rows": [[adv[k]["slug"], adv[k]["name"], *x, adv[k]["apps"], adv[k]["first_year"], adv[k]["last_year"]]
+                                                          for k, x in rows if k in keep]}
+    pub.put(f"kinds/{cslug}.json", {"court": court, "active_since": recent, "kinds": kinds})
     court_obj = {"code": court, "name": court_name, "slug": cslug}
     # case records -> spool (sharded later, across courts)
     for cnr, c in cases.items():

@@ -19,7 +19,7 @@ ARCH=${ARCH:-amd64}
 TAGS="Key=project,Value=courtcard"
 
 code() {
-  COPYFILE_DISABLE=1 tar czf /tmp/hc.tgz pipeline/hc_s3.py pipeline/hc_load.py pipeline/hc_counsel.py pipeline/hc.py
+  COPYFILE_DISABLE=1 tar czf /tmp/hc.tgz pipeline/hc_s3.py pipeline/hc_load.py pipeline/hc_counsel.py pipeline/hc.py pipeline/hc_kinds.py pipeline/hc_names.py
   aws s3 cp --quiet /tmp/hc.tgz s3://$B/hc-work/code/hc.tgz
 }
 
