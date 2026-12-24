@@ -102,6 +102,18 @@ export async function hcSearch(q: string, court: string | null, limit: number): 
     .map(([slug, name, c, apps, w, l, p, first_year, last_year]) => ({ slug, name, court: c, apps, w, l, p, first_year, last_year }));
 }
 
+/** Who appears most in one kind of case in one court, counted over every year on record. */
+export type KindRow = { slug: string; name: string; n: number; p: number; r: number; fav: number; unf: number; part: number; apps: number; first_year: number; last_year: number };
+export async function hcKind(court: string, kind: string): Promise<{ cases: number; since: number; rows: KindRow[] }> {
+  const c = (await hcCourts()).find((x) => x.code === court);
+  const f = c && await get<{ active_since: number; kinds: Record<string, { cases: number; rows: [string, string, number, number, number, number, number, number, number, number, number][] }> }>(`kinds/${c.slug}.json`);
+  if (!f || !Object.hasOwn(f.kinds, kind)) throw new Error("kinds");
+  return {
+    cases: f.kinds[kind].cases, since: f.active_since,
+    rows: f.kinds[kind].rows.map(([slug, name, n, p, r, fav, unf, part, apps, first_year, last_year]) => ({ slug, name, n, p, r, fav, unf, part, apps, first_year, last_year })),
+  };
+}
+
 /** Cases of one court with this number and year, any case type. */
 export async function hcByNumber(court: string, no: string, year: string) {
   await ready();

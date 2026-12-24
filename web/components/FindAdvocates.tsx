@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PROBLEMS, problemById, hcFilter, titleMatches, type Problem } from "@/lib/problems";
 import { forSide, rest } from "@/lib/db";
+import { hcKind } from "@/lib/hcdata";
 import { T, useT } from "@/lib/i18n";
 import { pts, ptsClass } from "@/lib/fmt";
 import { profileHref } from "@/lib/links";
@@ -133,7 +134,7 @@ type Tally = { id: number; n: number; p: number; r: number; fav: number; unf: nu
 type Adv = { id: number; name: string; slug: string; apps: number; first_year: number; last_year: number };
 
 function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick: (id: string) => void }) {
-  const [state, setState] = useState<{ cases: number; rows: (Tally & { a?: Adv })[] } | "loading" | "error">("loading");
+  const [state, setState] = useState<{ cases: number; since?: number; rows: (Tally & { a?: Adv })[] } | "loading" | "error">("loading");
   const [side, setSide] = useState<"any" | "p" | "r">("any");
   const [tries, setTries] = useState(0);
 
@@ -142,6 +143,13 @@ function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick:
     let stop = false;
     setState("loading");
     (async () => {
+      // every case on record, counted when the dataset is built; the database's sample is the fallback
+      const full = await hcKind(court.code, p.id).catch(() => null);
+      if (full) {
+        const rows = full.rows.map((x, i) => ({ ...x, id: i, a: { ...x, id: i } }));
+        if (!stop) setState({ cases: full.cases, since: full.since, rows });
+        return;
+      }
       type Row = { title: string; adv_ids: number[]; sides: string; outcome: string | null };
       const raw = await rest<Row[]>(`hc_cases?select=title,adv_ids,sides,outcome&court=eq.${court.code}&or=${encodeURIComponent(hcFilter(p))}&limit=${SAMPLE}`);
       const cases = raw.filter((c) => titleMatches(p, c.title));
@@ -182,8 +190,8 @@ function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick:
       <div>
         <h2 id="res-h" className="serif text-2xl font-semibold"><T en={`Advocates named most often in ${court.name} High Court`} hi={`${court.name} हाई कोर्ट में सबसे ज़्यादा बार दर्ज वकील`} /></h2>
         <p className="text-sm text-ink-2 mt-1 max-w-[70ch]">
-          <T en={<>Counted from {state.cases === SAMPLE ? `a sample of ${SAMPLE}` : state.cases} {p.en.toLowerCase()} cases in our records for this court, recognised by the <Term k="caseNumber">case type</Term> in the case number.</>}
-             hi={<>इस अदालत के हमारे रिकॉर्ड में {state.cases === SAMPLE ? `${SAMPLE} के नमूने` : state.cases} केसों से गिना गया, जिन्हें <Term k="caseNumber">केस नंबर</Term> में लिखे केस-प्रकार से पहचाना गया।</>} />
+          <T en={<>Counted from {state.since ? `all ${state.cases.toLocaleString("en-IN")}` : state.cases === SAMPLE ? `a sample of ${SAMPLE}` : state.cases} cases of this kind in our records for this court, recognised by the <Term k="caseNumber">case type</Term> in the case number.{state.since && ` Only advocates seen since ${state.since} are listed.`}</>}
+             hi={<>इस अदालत के हमारे रिकॉर्ड में {state.since ? `सभी ${state.cases.toLocaleString("en-IN")}` : state.cases === SAMPLE ? `${SAMPLE} के नमूने` : state.cases} केसों से गिना गया, जिन्हें <Term k="caseNumber">केस नंबर</Term> में लिखे केस-प्रकार से पहचाना गया।{state.since && ` केवल ${state.since} के बाद दर्ज वकील दिखाए गए हैं।`}</>} />
         </p>
       </div>
       {state.cases === 0 ? (

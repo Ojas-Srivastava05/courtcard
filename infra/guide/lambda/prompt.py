@@ -1,4 +1,4 @@
-from data import HIGH_COURTS, SC_AREAS
+from data import HC_KINDS, HIGH_COURTS, SC_AREAS
 
 _COURTS = "\n".join(f"- {slug}: {name} (covers {states})" for slug, (_, name, states) in HIGH_COURTS.items())
 
@@ -27,18 +27,19 @@ High Courts (use the slug in tool calls):
 {_COURTS}
 - supreme-court: Supreme Court of India
 
-Supreme Court subject areas: {", ".join(SC_AREAS)}. (High Court records are not split by subject yet.)
+Supreme Court subject areas: {", ".join(SC_AREAS)}. High Court lists can be narrowed to a kind of case: {", ".join(f"{k} = {v}" for k, v in HC_KINDS.items())}. Pass the closest kind; leave it out when none fits.
 """
 
 TOOLS = [
     {
         "name": "find_advocates",
-        "description": "List advocates with the most recorded cases in one court (for the Supreme Court, optionally in a subject area), with their neutral public records. The list is shown to the person below your reply.",
+        "description": "List advocates with the most recorded cases in one court (optionally in a Supreme Court subject area or a kind of High Court case), with their neutral public records. The list is shown to the person below your reply.",
         "schema": {
             "type": "object",
             "properties": {
                 "court": {"type": "string", "enum": [*HIGH_COURTS.keys(), "supreme-court"], "description": "High Court slug, or supreme-court"},
                 "area": {"type": "string", "enum": SC_AREAS, "description": "Supreme Court subject area (ignored for High Courts)"},
+                "kind": {"type": "string", "enum": list(HC_KINDS), "description": "Kind of High Court case (ignored for the Supreme Court)"},
             },
             "required": ["court"], "additionalProperties": False,
         },

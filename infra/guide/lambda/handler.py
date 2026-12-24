@@ -129,7 +129,7 @@ def clean_history(msgs):
 def run_tool(name, args, cards):
     try:
         if name == "find_advocates":
-            r = data.find_advocates(args.get("court"), args.get("area"))
+            r = data.find_advocates(args.get("court"), args.get("area"), args.get("kind"))
         elif name == "lookup_advocate":
             r = data.lookup_advocate(args.get("name"), args.get("court"))
         else:

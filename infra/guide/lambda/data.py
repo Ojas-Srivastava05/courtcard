@@ -1,7 +1,8 @@
 """Read-only lookups the guide model may call. Every advocate the guide shows comes from here.
 
 Supreme Court: the site's own /data/rank.json (built nightly), cached in memory for a few hours.
-High Courts: the public Supabase read function hc_search (publishable key, SELECT-only).
+High Courts: the full static dataset (docs/hc-data-v1.md); the public Supabase read function hc_search
+(publishable key, SELECT-only) for name lookups and as the fallback.
 Nothing here sorts by success rate: lists are ordered by how many recorded cases an advocate has."""
 import json
 import os
@@ -48,6 +49,11 @@ HIGH_COURTS = {
 SC_AREAS = ["Arbitration & commercial", "Constitutional", "Criminal law", "Electricity, environment & regulatory", "Family",
             "General", "Land & property", "Motor accidents", "Service & labour", "Tax"]
 
+# kinds of High Court case in the dataset (pipeline/hc_kinds.py)
+HC_KINDS = {"bail": "bail", "criminal": "criminal", "property": "property and tenancy", "family": "family", "service": "government service",
+            "govt": "writ (challenge to a government decision)", "accident": "motor accident", "business": "business and arbitration", "tax": "tax"}
+
+_hc = {}     # court -> (time, its kinds file)
 _sc = {"t": 0.0, "rows": None}
 
 
@@ -69,6 +75,20 @@ def _sc_rows():
                          "first": x[4], "last": x[5], "apps": x[6], "areas": per})
         _sc.update(t=time.time(), rows=rows)
     return _sc["rows"]
+
+
+def _hc_kind(court, kind):
+    """The dataset's list for one kind of case, or None when it is not available."""
+    t, d = _hc.get(court, (0, None))
+    if d is None or time.time() - t > 6 * 3600:
+        try:
+            slug = next(c["slug"] for c in _get(f"{SITE}/hc-data/v1/courts.json") if c["code"] == HIGH_COURTS[court][0])
+            d = _get(f"{SITE}/hc-data/v1/kinds/{slug}.json")
+        except Exception:
+            return None
+        _hc[court] = (time.time(), d)
+    k = d["kinds"].get(kind)
+    return {**k, "since": d["active_since"]} if k and k["rows"] else None
 
 
 def _hc_search(q, code, limit):
@@ -99,8 +119,8 @@ def _try(f, attempts=3):
     return None
 
 
-def find_advocates(court, area=None):
-    """Advocates with the most recorded cases in a court (and, for the Supreme Court, a subject area)."""
+def find_advocates(court, area=None, kind=None):
+    """Advocates with the most recorded cases in a court (and in a subject area or kind of case)."""
     year = datetime.now(timezone.utc).year
     if court == "supreme-court":
         if area not in SC_AREAS:
@@ -121,10 +141,21 @@ def find_advocates(court, area=None):
     if court not in HIGH_COURTS:
         return {"error": f"unknown court '{court}'"}
     code, name, _ = HIGH_COURTS[court]
+    full = _hc_kind(court, kind) if kind in HC_KINDS else None
+    if full:
+        label = HC_KINDS[kind]
+        return {
+            "court": name, "area": label,
+            "basis": f"all {full['cases']:,} {label} cases on record in the {name}; advocates seen since {full['since']}; may include government counsel",
+            "advocates": [{
+                "name": r[1], "court": name, "href": f"/high-courts/counsel/?id={r[0]}", "cases": r[2], "cases_label": f"{label} cases",
+                "total": r[8], "years": f"{r[9]}–{r[10]}" if r[9] != r[10] else str(r[10]), "tags": [],
+            } for r in full["rows"][:MAX_ROWS]],
+        }
     rows = _hc_top(code)
     return {
         "court": name, "area": None,
-        "basis": f"cases in the {name} case database so far (no subject-area split for High Courts yet; may include government counsel)",
+        "basis": f"cases in the {name} case database so far (all kinds of case together; may include government counsel)",
         "advocates": [_hc_card(r, name) for r in rows],
     }
 
