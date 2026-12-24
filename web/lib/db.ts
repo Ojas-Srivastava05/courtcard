@@ -1,6 +1,21 @@
 /** Read-only access to the High Court case database (Supabase / PostgREST).
  *  The publishable key only allows reads: row-level security permits SELECT and the two
  *  read functions below, nothing else. */
+import { hcCase, hcProfile, hcSearch } from "@/lib/hcdata";
+
+const FULL: Record<string, (a: Record<string, unknown>) => Promise<unknown>> = {
+  // The dataset has every year but is rebuilt weekly; the database gets recent orders nightly. Show the newer record.
+  hc_case: async (a) => {
+    const [full, recent] = await Promise.allSettled([hcCase(String(a.p_cnr)), database<HcCase>("hc_case", a)]);
+    const f = full.status === "fulfilled" ? full.value : null, r = recent.status === "fulfilled" ? recent.value : null;
+    if (f && r) return (r.case.decided ?? "") > (f.case.decided ?? "") ? r : f;
+    if (!f && recent.status === "rejected") throw recent.reason;
+    return f ?? r;
+  },
+  hc_profile: (a) => hcProfile(String(a.p_slug)),
+  hc_search: (a) => hcSearch(String(a.p_q ?? ""), (a.p_court as string | null) ?? null, Number(a.p_limit ?? 50)),
+};
+
 const URL = "https://plsygxqcnedjjcirflkv.supabase.co/rest/v1";
 const KEY = "sb_publishable_lOeJBX03q9aY6_VMNQc-vg_p6nQOXxR";
 
@@ -11,7 +26,16 @@ export async function rest<T>(query: string): Promise<T> {
   return r.json();
 }
 
+/** Read functions. The full static dataset (every year) answers first; Supabase (recent years) is the fallback. */
 export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const full = FULL[fn];
+  if (full) {
+    try { return (await full(args)) as T; } catch { /* dataset not reachable: use the database */ }
+  }
+  return database<T>(fn, args);
+}
+
+async function database<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const r = await fetch(`${URL}/rpc/${fn}`, {
     method: "POST",
     headers: { apikey: KEY, "Content-Type": "application/json" },
@@ -24,12 +48,12 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
 export type HcAdvocate = { id: number; court: string; name: string; slug: string; apps: number; w: number; l: number; p: number; first_year: number; last_year: number };
 export type HcCourt = { code: string; name: string; slug: string };
 export type HcCaseRow = { cnr: string; d: string | null; t: string; j: string; disp: string; o: string | null; side: string; n: number };
-export type HcPeer = { slug: string; name: string; apps: number; n: number };
+export type HcPeer = { slug: string | null; name: string; apps: number; n: number };
 export type HcProfile = { advocate: HcAdvocate | null; court: HcCourt | null; cases: HcCaseRow[]; opponents: HcPeer[]; cocounsel: HcPeer[] };
 export type HcCase = {
   case: { cnr: string; court: string; bench: string; decided: string | null; first_order: string | null; orders: number; title: string; judge: string; disposal: string; outcome: string | null };
   court: HcCourt;
-  counsel: { slug: string; name: string; side: string; apps: number }[];
+  counsel: { slug: string | null; name: string; side: string; apps: number | null }[];
   pdf: { archive: string; off: number; len: number } | null;
 } | null;
 

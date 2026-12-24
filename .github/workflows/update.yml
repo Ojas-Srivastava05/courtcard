@@ -119,6 +119,8 @@ jobs:
             echo '{"cases":0,"advocates":0,"db_mb":0,"courts":[],"generated":"","listed":0,"min_listed":3}' > web/data/hcdb_summary.json
             mkdir -p web/public/data/hcdb && echo '[]' > web/public/data/hcdb/index.json
           }
+      - name: Full High Court dataset totals (AWS; keeps the database totals if it is not published)
+        run: python pipeline/hc_totals.py https://d2d3jf42rb85gn.cloudfront.net/courtcard/hc-data/v1/ web/data/hcdb_summary.json || echo "::warning::full dataset not published; using database totals"
       - name: Cause lists (fetched in Mumbai by infra/causelists; keeps the committed copy if unreachable)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils

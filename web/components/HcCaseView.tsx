@@ -45,10 +45,10 @@ export function CaseBody({ c, actions, titleTag: H = "h1" }: { c: NonNullable<Hc
         {rows.length === 0 ? <p className="text-sm text-muted">No counsel recorded.</p> : (
           <ul className="space-y-3">
             {rows.map((x) => (
-              <li key={x.slug} className="flex items-center gap-3">
+              <li key={x.slug ?? x.name} className="flex items-center gap-3">
                 <Avatar name={x.name} size={34} />
-                <div><Link className="link font-medium" href={`/high-courts/counsel/?id=${x.slug}`}>{x.name}</Link>
-                  <div className="text-xs text-muted">{x.apps} case{x.apps === 1 ? "" : "s"} in this court</div></div>
+                <div>{x.slug ? <Link className="link font-medium" href={`/high-courts/counsel/?id=${x.slug}`}>{x.name}</Link> : <span className="font-medium">{x.name}</span>}
+                  {x.apps !== null && <div className="text-xs text-muted">{x.apps} case{x.apps === 1 ? "" : "s"} in this court</div>}</div>
               </li>
             ))}
           </ul>

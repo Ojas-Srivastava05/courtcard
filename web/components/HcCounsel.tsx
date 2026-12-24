@@ -83,12 +83,12 @@ export default function HcCounsel() {
   );
 }
 
-function Peers({ rows }: { rows: { slug: string; name: string; apps: number; n: number }[] }) {
+function Peers({ rows }: { rows: { slug: string | null; name: string; apps: number; n: number }[] }) {
   return (
     <ul className="card divide-y divide-line text-sm">
       {rows.map((r) => (
-        <li key={r.slug} className="flex items-center justify-between px-4 py-2.5">
-          <span className="inline-flex items-center gap-2.5"><Avatar name={r.name} size={26} /><Link className="link" href={`/high-courts/counsel/?id=${r.slug}`}>{r.name}</Link></span>
+        <li key={r.slug ?? r.name} className="flex items-center justify-between px-4 py-2.5">
+          <span className="inline-flex items-center gap-2.5"><Avatar name={r.name} size={26} />{r.slug ? <Link className="link" href={`/high-courts/counsel/?id=${r.slug}`}>{r.name}</Link> : r.name}</span>
           <span className="num text-muted">{r.n} case{r.n > 1 ? "s" : ""}</span>
         </li>
       ))}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { rpc, rest, type HcCase } from "@/lib/db";
+import { hcByNumber } from "@/lib/hcdata";
 import { fmtDate, courtShort } from "@/lib/fmt";
 import { useSaved, saveCase, removeCase, markSeen, type Saved } from "@/lib/saved";
 import { T, useT } from "@/lib/i18n";
@@ -106,11 +107,14 @@ function Lookup({ courts }: { courts: CourtOpt[] }) {
     setErr("");
     setHits("loading");
     try {
+      const want = type.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const keep = (rows: Hit[]) => (want ? rows.filter((r) => r.title.toUpperCase().replace(/[^A-Z0-9/]/g, "").startsWith(want)) : rows);
+      const full = await hcByNumber(court, n, y).catch(() => [] as Hit[]);
+      if (keep(full).length) { setHits(keep(full)); return; }
       // A case filed in year y has no order before y: the date bound keeps the scan inside the free database's time limit.
       const q = `hc_cases?select=cnr,title,decided,orders,outcome,court&court=eq.${court}&decided=gte.${y}-01-01&title=ilike.${encodeURIComponent(`*/${n}/${y} *`)}&limit=40`;
       const rows = await rest<Hit[]>(q).catch(() => new Promise<Hit[]>((ok, no) => setTimeout(() => rest<Hit[]>(q).then(ok, no), 800)));
-      const want = type.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      setHits(want ? rows.filter((r) => r.title.toUpperCase().replace(/[^A-Z0-9/]/g, "").startsWith(want)) : rows);
+      setHits(keep(rows));
     } catch { setHits("error"); }
   };
 
@@ -196,8 +200,9 @@ function SavedList() {
   useEffect(() => {
     if (!key) return;
     let stop = false;
-    rest<{ cnr: string; decided: string | null; orders: number }[]>(`hc_cases?select=cnr,decided,orders&cnr=in.(${key})`)
-      .then((d) => { if (!stop) setLive(Object.fromEntries(d.map((x) => [x.cnr, x]))); })
+    // hc_case reads the full dataset, then the database for cases that are new tonight
+    Promise.all(key.split(",").map((cnr) => rpc<HcCase>("hc_case", { p_cnr: cnr })))
+      .then((d) => { if (!stop) setLive(Object.fromEntries(d.filter((x) => x).map((x) => [x!.case.cnr, { decided: x!.case.decided, orders: x!.case.orders }]))); })
       .catch(() => { if (!stop) setLive("error"); });
     return () => { stop = true; };
   }, [key]);
