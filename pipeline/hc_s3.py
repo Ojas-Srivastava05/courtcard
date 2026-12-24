@@ -399,6 +399,8 @@ def build_court(court, files, pub, spool, numbers, search, slugs_taken):
     for cnr, c in cases.items():
         o = OUTCOME.get(hc_outcome(c[5]))
         y = int(c[0][:4]) if c[0] else None
+        if y and not 1947 <= y <= time.gmtime().tm_year:      # a mistyped date (2047) says nothing about when anyone practised
+            y = None
         if y:
             years[y] += 1
         if c[8]:
@@ -483,9 +485,15 @@ def build_court(court, files, pub, spool, numbers, search, slugs_taken):
         for t in name_tokens(a["name"]):
             search[t[:2]].append((t, e))
     top = sorted((adv[k] for k in listed), key=lambda a: -a["apps"])[:200]
-    ys = [y for y in years if 1947 <= y <= 2100]
+    ys = sorted(years)
+    # the range shown starts where the record becomes continuous, so a few stray or placeholder dates (1950) do not stretch it
+    lo = ys[-1] if ys else None
+    for y in reversed(ys):
+        if lo - y > 2:
+            break
+        lo = y
     summary = court_obj | {"cases": len(cases), "cases_with_counsel": with_counsel, "orders": n_orders, "archives": len(files),
-                           "advocates": len(listed), "advocates_all": len(adv), "from": min(ys) if ys else None, "to": max(ys) if ys else None,
+                           "advocates": len(listed), "advocates_all": len(adv), "from": lo, "to": max(ys) if ys else None,
                            "years": {str(y): years[y] for y in sorted(ys)}}
     pub.put(f"courts/{cslug}.json", summary | {"top": [card(a) for a in top]})
     log(f"  {court} {court_name}: {len(cases)} cases ({with_counsel} with counsel), {n_orders} orders, {len(adv)} names, {len(listed)} listed, {len(drop)} judges dropped")

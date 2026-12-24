@@ -20,7 +20,7 @@ NOT_PERSON = re.compile(
     r"judge?ments?|judgemnt|judgmen't|common|connected|petitions?|miscellaneous|reference|referred|item nos|"
     r"election|disaster|junction|sector|engineer(?:ing)?|magistrate|fast track|central jail|quarters|cottage|apartments?|enclave|plaza|market|temple|church|masjid|highway|bureau|anti|corruption|narcotic|squad|accidents?|claims|registrar|tah?sil\w*|tehsildar|superintendent|chancellor|president|chairman|guardian|controller|control|eviction|compensation|encashment|injunction|possession|decree|awarding|working|formerly|presently|thereafter|thereby|however|accordingly|consequently|admittedly|undisputedly|aggrieved|quash|against|such|before|between|further|sufficient|other|from|twenty|thirty|fifty|thousand|national|international|airport|hotel|canal|reservoir|project|audit|fund|provident|training|research|medical|investigati\w*|enforcement|vigilance|sessions|compound|extension|avenue|chowk|caste|administration|organi[sz]ation|plaintiffs?|claimant|permanent|separate|storage|commercial|taxes|management|husbandry|excise deptt|deptt?|depar|corp|causes|court|courts|defendants?|chaithra|vaisakha|"
     r"penal|procedure|code|bankruptcy|penalty|citizens|welfare|cases?|name deleted|from jail|come up|age|adv\w*|cousel|cousnel|counse\w*"
-    r")\b|^(?:w/?o|tq)\b|\b(?:hobli|stated therein|skip house)\b|^(?:rd|th|nd|st)\s(?:main|cross|mile|block|phase|respondent|day)\b|\bmanager$|\bnow (?:nil|residing)\b", re.I)
+    r")\b|^(?:w/?o|tq)\b|\b(?:hobli|grama|stated therein|skip house)\b|^(?:rd|th|nd|st)\s(?:main|cross|mile|block|phase|respondent|day)\b|\bmanager$|\bnow (?:nil|residing)\b", re.I)
 
 
 @functools.lru_cache(maxsize=2_000_000)

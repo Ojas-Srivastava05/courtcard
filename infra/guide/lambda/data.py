@@ -4,6 +4,7 @@ Supreme Court: the site's own /data/rank.json (built nightly), cached in memory 
 High Courts: the full static dataset (docs/hc-data-v1.md); the public Supabase read function hc_search
 (publishable key, SELECT-only) for name lookups and as the fallback.
 Nothing here sorts by success rate: lists are ordered by how many recorded cases an advocate has."""
+import gzip
 import json
 import os
 import time
@@ -61,7 +62,8 @@ def _get(url, data=None, headers=None):
     req = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data else "GET")
     req.add_header("User-Agent", "courtcard-guide/1")
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-        return json.loads(r.read())
+        b = r.read()
+    return json.loads(gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b)  # the dataset is stored gzipped
 
 
 def _sc_rows():
@@ -84,7 +86,8 @@ def _hc_kind(court, kind):
         try:
             slug = next(c["slug"] for c in _get(f"{SITE}/hc-data/v1/courts.json") if c["code"] == HIGH_COURTS[court][0])
             d = _get(f"{SITE}/hc-data/v1/kinds/{slug}.json")
-        except Exception:
+        except Exception as e:
+            print(json.dumps({"event": "hc_kinds_unavailable", "court": court, "error": type(e).__name__}))
             return None
         _hc[court] = (time.time(), d)
     k = d["kinds"].get(kind)
