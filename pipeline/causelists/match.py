@@ -63,12 +63,57 @@ class Advocates:
         return self.by_court.get(court, {}).get(k) if len(k) >= 4 else None
 
 
+def _shard(key: str) -> str:
+    """File name in the dataset's num/ index: FNV-1a (32 bit) of the key, low 14 bits (docs/hc-data-v1.md)."""
+    h = 0x811C9DC5
+    for b in key.upper().encode():
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return f"{h & 0x3FFF:04x}"
+
+
+def _from_dataset(where: str, court: str, keys: set[str]) -> dict[str, str]:
+    """Look the numbers up in the full record on S3. `where` is "bucket/prefix/" of the published dataset."""
+    import gzip
+    from concurrent.futures import ThreadPoolExecutor
+
+    import boto3
+    from botocore.config import Config
+    bucket, prefix = where.split("/", 1)
+    s3 = boto3.client("s3", config=Config(max_pool_connections=16, retries={"max_attempts": 4}))
+    s3.head_object(Bucket=bucket, Key=f"{prefix}manifest.json")      # written last: the dataset is complete
+    want: dict[str, set[str]] = {}
+    for k in keys:
+        want.setdefault(_shard(f"{court}|{k.split('/', 1)[1]}"), set()).add(k)
+    found: dict[str, set[str]] = {}
+
+    def one(shard):
+        try:
+            b = s3.get_object(Bucket=bucket, Key=f"{prefix}num/{shard}.json")["Body"].read()
+        except s3.exceptions.NoSuchKey:
+            return []
+        d = json.loads(gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b)
+        return [(k, r[0]) for k in want[shard] for r in d.get(f"{court}|{k.split('/', 1)[1]}", []) if case_key(r[1]) == k]
+
+    with ThreadPoolExecutor(16) as ex:
+        for hits in ex.map(one, want):
+            for k, cnr in hits:
+                found.setdefault(k, set()).add(cnr)
+    return {k: next(iter(v)) for k, v in found.items() if len(v) == 1}
+
+
 def cnrs_for(court: str, cases: list[str]) -> dict[str, str]:
-    """case_key -> CNR for the given case numbers, from the High Court database (needs SUPABASE_DB_URL).
-    Returns {} when the database is not configured or unreachable."""
+    """case_key -> CNR for the given case numbers: from the full dataset (HC_DATA_S3), else from the High Court
+    database (SUPABASE_DB_URL). Returns {} when neither is configured or reachable."""
     url = os.environ.get("SUPABASE_DB_URL")
     keys = {case_key(c) for c in cases} - {""}
-    if not url or not keys:
+    if not keys:
+        return {}
+    if os.environ.get("HC_DATA_S3"):
+        try:
+            return _from_dataset(os.environ["HC_DATA_S3"], court, keys)
+        except Exception as e:
+            print(f"::warning::dataset unavailable for {court} ({type(e).__name__}); trying the database", file=sys.stderr)
+    if not url:
         return {}
     try:
         import psycopg
