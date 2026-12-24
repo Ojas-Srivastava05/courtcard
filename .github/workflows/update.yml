@@ -119,12 +119,11 @@ jobs:
             echo '{"cases":0,"advocates":0,"db_mb":0,"courts":[],"generated":"","listed":0,"min_listed":3}' > web/data/hcdb_summary.json
             mkdir -p web/public/data/hcdb && echo '[]' > web/public/data/hcdb/index.json
           }
-      - name: Cause lists (open High Court lists; keeps the previous copy if a court is unreachable)
-        env: { SUPABASE_DB_URL: "${{ secrets.SUPABASE_DB_URL }}" }
+      - name: Cause lists (fetched in Mumbai by infra/causelists; keeps the committed copy if unreachable)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python -m pipeline.causelists.test_causelists
-          python -m pipeline.causelists.run || echo "::warning::cause lists unavailable"
+          python -m pipeline.causelists.copy https://d2d3jf42rb85gn.cloudfront.net/courtcard/data/causelists/ web/public/data/causelists || echo "::warning::cause lists unavailable; using the committed copy"
           python - <<'PY'
           import json, pathlib
           p = pathlib.Path("web/public/data/causelists/index.json")

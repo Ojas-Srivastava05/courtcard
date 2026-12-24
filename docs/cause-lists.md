@@ -12,7 +12,7 @@ A cause list is the day's hearing board: which bench is sitting, which cases are
 - Skip a court whose robots.txt disallows the path. Never work around a captcha or a login.
 - Keep a rolling window of recent days so the site stays small.
 
-The nightly workflow runs `python -m pipeline.causelists.run`, which writes. GitHub-hosted runners often cannot open connections to the court sites, so the last successful copy is committed under `web/public/data/causelists/` and kept when a fetch fails:
+The Lambda `courtcard-causelists` (`infra/causelists`, AWS Mumbai) runs `pipeline.causelists.run` at 07:15 and 20:15 IST for today and the next three days, and publishes straight to the site bucket. GitHub-hosted runners often cannot open connections to the court sites, so the nightly build only copies the published lists (`pipeline.causelists.copy`), falling back to the copy committed under `web/public/data/causelists/`. It writes:
 
 ```text
 web/public/data/causelists/index.json

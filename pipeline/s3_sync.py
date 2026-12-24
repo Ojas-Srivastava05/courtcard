@@ -30,8 +30,8 @@ def md5(path):
     return h.hexdigest()
 
 
-# Published into the same prefix by other jobs, never part of the site build: the sync must not remove these.
-KEEP = ("hc-data/",)
+# Published into the same prefix by other jobs, so the sync neither removes nor overwrites them.
+KEEP = ("hc-data/", "data/causelists/")
 # A build that would remove more than this many files is far more likely a mistake than a real change.
 MAX_REMOVE = 5000
 
@@ -53,6 +53,8 @@ def main():
     for d, _, files in os.walk(a.root):
         for fn in files:
             full = os.path.join(d, fn)
+            if os.path.relpath(full, a.root).replace(os.sep, "/").startswith(KEEP):
+                continue
             local[prefix + os.path.relpath(full, a.root).replace(os.sep, "/")] = full
 
     t = time.time()

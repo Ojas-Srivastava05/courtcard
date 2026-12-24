@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import re
+import shutil
 import ssl
 import subprocess
 import time
@@ -185,6 +186,10 @@ def split_advocates(lines: list[str], wrap: bool = False) -> list[str]:
 
 def pdf_words(pdf: bytes) -> list[list[tuple[float, float, float, str]]]:
     """Words per page as (x, y, x2, text), from `pdftotext -bbox` (poppler-utils, as in the rest of the pipeline)."""
+    if not shutil.which("pdftotext"):      # on AWS Lambda: PyMuPDF gives the same words and coordinates
+        import pymupdf
+        with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+            return [[(w[0], w[1], w[2], w[4]) for w in p.get_text("words")] for p in doc]
     html = subprocess.run(["pdftotext", "-bbox", "-", "-"], input=pdf, capture_output=True, timeout=600).stdout.decode("utf8", "ignore")
     pages = []
     for page in html.split("<page ")[1:]:
