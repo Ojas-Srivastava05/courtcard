@@ -189,10 +189,10 @@ function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick:
     <section aria-labelledby="res-h" className="grid gap-4">
       <div>
         <h2 id="res-h" className="serif text-2xl font-semibold"><T en={`Advocates named most often in ${court.name} High Court`} hi={`${court.name} हाई कोर्ट में सबसे ज़्यादा बार दर्ज वकील`} /></h2>
-        <p className="text-sm text-ink-2 mt-1 max-w-[70ch]">
+        {state.cases > 0 && <p className="text-sm text-ink-2 mt-1 max-w-[70ch]">
           <T en={<>Counted from {state.since ? `all ${state.cases.toLocaleString("en-IN")}` : state.cases === SAMPLE ? `a sample of ${SAMPLE}` : state.cases} cases of this kind in our records for this court, recognised by the <Term k="caseNumber">case type</Term> in the case number.{state.since && ` Only advocates seen since ${state.since} are listed.`}</>}
              hi={<>इस अदालत के हमारे रिकॉर्ड में {state.since ? `सभी ${state.cases.toLocaleString("en-IN")}` : state.cases === SAMPLE ? `${SAMPLE} के नमूने` : state.cases} केसों से गिना गया, जिन्हें <Term k="caseNumber">केस नंबर</Term> में लिखे केस-प्रकार से पहचाना गया।{state.since && ` केवल ${state.since} के बाद दर्ज वकील दिखाए गए हैं।`}</>} />
-        </p>
+        </p>}
       </div>
       {state.cases === 0 ? (
         <div className="card p-5">
@@ -202,6 +202,7 @@ function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick:
                hi="हर हाई कोर्ट अपने केस-प्रकार कोड इस्तेमाल करता है, और कुछ इन केसों को सामान्य आपराधिक या रिट कोड में दर्ज करते हैं जिन्हें हम अलग नहीं कर सकते। कोई व्यापक प्रकार या दूसरी अदालत चुनें।" />
           </p>
           {p.id === "bail" && <button className="btn mt-3" onClick={() => onPick("criminal")}><T en="Show criminal cases instead" hi="इसके बजाय आपराधिक केस दिखाएँ" /></button>}
+          {(p.id === "service" || p.id === "tax") && <button className="btn mt-3" onClick={() => onPick("govt")}><T en="Show challenges to government decisions instead" hi="इसके बजाय सरकारी फ़ैसलों को चुनौती वाले केस दिखाएँ" /></button>}
         </div>
       ) : (
         <>
