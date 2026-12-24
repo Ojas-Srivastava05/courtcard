@@ -202,7 +202,7 @@ function Table({ A, B }: { A: Who; B: Who }) {
           a={A.apps.toLocaleString("en-IN")} b={B.apps.toLocaleString("en-IN")}
           note={<T en="How many cases in our records name this advocate as counsel. A bigger number means a fuller record, not a better lawyer." hi="हमारे रिकॉर्ड में कितने केसों में यह वकील दर्ज हैं। बड़ी संख्या का अर्थ है ज़्यादा भरा रिकॉर्ड, बेहतर वकील नहीं।" />} />
         <Row label={<T en="Years in our records" hi="हमारे रिकॉर्ड में वर्ष" />} a={A.first === A.last ? A.first : `${A.first}–${A.last}`} b={B.first === B.last ? B.first : `${B.first}–${B.last}`}
-          note={<T en="First and latest year in which the advocate is named. High Court records currently cover mostly recent years." hi="पहला और नवीनतम वर्ष जिसमें वकील दर्ज हैं। हाई कोर्ट के रिकॉर्ड अभी ज़्यादातर हाल के वर्षों के हैं।" />} />
+          note={<T en="First and latest year in which the advocate is named. Older High Court years are thinner in some courts." hi="पहला और नवीनतम वर्ष जिसमें वकील दर्ज हैं। कुछ हाई कोर्ट में पुराने वर्षों के रिकॉर्ड कम हैं।" />} />
         <Row label={<T en={<>Cases with a clear result (<Term k="scored">scored</Term>)</>} hi={<>स्पष्ट परिणाम वाले केस (<Term k="scored">गिने गए</Term>)</>} />}
           a={A.scored.toLocaleString("en-IN")} b={B.scored.toLocaleString("en-IN")}
           note={<T en="Only cases that ended allowed, dismissed or partly allowed, with the advocate's side known. Many cases end without a clear winner and are not scored." hi="केवल वे केस जो स्वीकार, ख़ारिज या आंशिक रूप से स्वीकार हुए, और जिनमें वकील का पक्ष पता है। कई केस बिना स्पष्ट विजेता के ख़त्म होते हैं और नहीं गिने जाते।" />} />

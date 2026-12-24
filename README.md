@@ -162,7 +162,7 @@ flowchart LR
     D --> B["build.py<br/><sub>baselines · profiles</sub>"]
     HC --> G
     B --> G{"tests +<br/>sanity gate"}
-    G -->|pass| W["next build"] --> P["GitHub Pages"]
+    G -->|pass| W["next build"] --> P["AWS S3 + CloudFront<br/><sub>GitHub Pages backup</sub>"]
     G -->|fail| I["issue opened,<br/>last good site stays up"]
 ```
 
@@ -181,7 +181,7 @@ flowchart LR
    `pipeline/corrections.json` are applied.
 5. **Guard.** Parser tests and `check.py` must pass: a build that loses more than 2% of judgments, or counsel
    coverage, is never published.
-6. **Deploy and verify.** The site goes to GitHub Pages and a smoke test fetches key pages. If anything fails, an
+6. **Deploy and verify.** The site goes to AWS and GitHub Pages, and a smoke test fetches key pages. If anything fails, an
    issue is opened and the previous site stays live.
 
 **Extraction** handles every layout of the Supreme Court Reports from 1950 to today. The 1950s–90s reports print
@@ -250,7 +250,7 @@ branch.
 
 ## Deploy
 
-Nothing to do: the workflow deploys to GitHub Pages after every successful build. To run it by hand, open
+Nothing to do: the workflow deploys to AWS and GitHub Pages after every successful build. To run it by hand, open
 **Actions → Update data and deploy → Run workflow** (optionally *Re-parse every year*, or a list of years).
 
 `web/out` is plain static files, so it also runs on any static host. Build with `NEXT_PUBLIC_BASE_PATH` unset for a
