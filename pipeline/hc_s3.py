@@ -270,7 +270,8 @@ def arc_of(parsed_key):
 
 def read_parsed(key):
     body = s3.get_object(Bucket=BUCKET, Key=key)["Body"].read()
-    lines = gzip.decompress(body).decode().splitlines()
+    # split on "\n" only: str.splitlines() also breaks on U+0085, U+2028 and others, which occur inside party names
+    lines = gzip.decompress(body).decode().rstrip("\n").split("\n")
     return json.loads(lines[0]), (json.loads(l) for l in lines[1:])
 
 
@@ -573,7 +574,11 @@ def work(a):
         log(f"build {state} already done or running elsewhere")
         return
     a.courts, a.dry = None, None
-    build(a)
+    try:
+        build(a)
+    except BaseException:
+        s3.delete_object(Bucket=BUCKET, Key=f"{WORK}/builds/{state}")   # let the next worker try this build again
+        raise
 
 
 def status(_a):
