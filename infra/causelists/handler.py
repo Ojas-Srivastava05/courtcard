@@ -28,7 +28,7 @@ def handler(event, _context):
             s3.download_file(BUCKET, o["Key"], path)
             had[rel] = open(path, "rb").read()
     # today to three days ahead, so Friday's run finds Monday's list
-    run.main(["--out", OUT, "--days", (event or {}).get("days", "0,1,2,3"), "--hcdb", os.environ["HCDB_URL"]])
+    run.main(["--out", OUT, "--days=" + (event or {}).get("days", "0,1,2,3"), "--hcdb", os.environ["HCDB_URL"]])
     now = {}
     for d, _, files in os.walk(OUT):
         for f in files:
