@@ -22,6 +22,7 @@ Object names are stable; contents change only when the data does.
 | `courts/{court_slug}.json` | court summary plus `years` (cases per year) and `top` (200 advocates with most cases) | 25 |
 | `adv/{slug}.json` | advocate profile (as `hc_profile` returns it, plus PDF pointers) | one per advocate with ≥ `min_listed` cases |
 | `cnr/{shard}.json` | case lookup: every case whose CNR hashes to this shard | 16384 |
+| `num/{shard}.json` | case-number lookup: `"court|number/year"` → cases, sharded like `cnr/` | ≤ 16384 |
 | `search/index.json` | the list of search prefixes in use | 1 |
 | `search/{prefix}.json` | name search entries for advocates having a name word that starts with `prefix` | ~700 |
 
@@ -98,6 +99,12 @@ Each shard maps CNR to:
 
 `first` is the earliest order date; `counsel` is `[name, side, slug or null]`. Every case is included, also those whose
 orders name no counsel (`counsel: []`).
+
+### num/{shard}.json — lookup by case number
+
+The key is `court|number/year` (`"7_26|617/2026"`), the shard is `cnrShard(key)` of its upper-case form. Each key maps to
+`[[cnr, title, latest order date, orders, outcome], ...]`, newest first; every case type with that number is listed.
+Cases whose title does not begin with a case number (many at Allahabad) are not in this index.
 
 ### PDFs
 

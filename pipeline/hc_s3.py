@@ -39,6 +39,7 @@ OUT = os.environ.get("HC_OUT", "courtcard/hc-data/v1/")
 FORMAT = 1
 MIN_LISTED = 3            # advocates with fewer cases get no profile file and are not in search (same as the site today)
 PROFILE_CASES = 1000      # newest cases kept in a profile file; totals and opponents count every case
+BUILD = 2                 # raise when the published files change shape, so the next worker builds again
 CNR_BITS = 14             # 16384 case shards
 STALE_CLAIM_S = 4 * 3600  # a claim older than this with no output is taken over (instance lost)
 OUTCOME = {"pet_win": "p", "res_win": "r", "partial": "h"}
@@ -256,6 +257,15 @@ def cnr_shard(cnr):
     return f"{fnv1a(cnr) & ((1 << CNR_BITS) - 1):04x}"
 
 
+NUMBER = re.compile(r"/\s*(\d{1,7})\s*/\s*((?:19|20)\d{2})\b")
+
+
+def number_key(court, title):
+    """"7_26|617/2026" from a title such as "W.P.(C)/617/2026 of A Vs B" (only the part before " of "), else None."""
+    m = NUMBER.search((title or "").split(" of ", 1)[0])
+    return f"{court}|{int(m.group(1))}/{m.group(2)}" if m else None
+
+
 NAME_STOP = {"mr", "mrs", "ms", "miss", "sri", "shri", "smt", "dr", "adv", "advocate", "senior", "sr", "and", "for", "the", "km", "kumari"}
 
 
@@ -323,7 +333,7 @@ class Publisher:
         return {"objects": len(self.wrote), "uploaded": self.puts, "unchanged": self.skipped, "removed": len(stale), "gzip_mb": round(self.bytes / 1e6)}
 
 
-def build_court(court, files, pub, spool, search, slugs_taken):
+def build_court(court, files, pub, spool, numbers, search, slugs_taken):
     """Merge one court's parsed archives into cases and advocates; write its profiles; spool case records and search entries."""
     files.sort(key=lambda f: f[1])           # (key, arc): oldest year first, deterministic
     cases = {}
@@ -407,6 +417,9 @@ def build_court(court, files, pub, spool, search, slugs_taken):
                "o": OUTCOME.get(hc_outcome(c[5])), "pdf": c[7],
                "counsel": [[adv[k]["name"], s, adv[k]["slug"] if k in listed else None] for k, s in c[8].items()]}
         spool.write(cnr_shard(cnr), rec)
+        nk = number_key(court, c[3])
+        if nk:
+            numbers.write(cnr_shard(nk), [nk, cnr, c[3][:160], c[0], c[2], rec["o"]])
     # profiles
     def peers(a_key, a_cases):
         opp, co = collections.Counter(), collections.Counter()
@@ -484,12 +497,12 @@ def build(a):
         if m and (not a.courts or m.group(1) in a.courts):
             by_court[m.group(1)].append((k, arc))
     pub = Publisher(dry=a.dry)
-    spool = Spool()
+    spool, numbers = Spool(), Spool()
     search = collections.defaultdict(list)
     slugs = set()
     courts = []
     for court in sorted(by_court, key=lambda c: -len(by_court[c])):
-        s = build_court(court, by_court[court], pub, spool, search, slugs)
+        s = build_court(court, by_court[court], pub, spool, numbers, search, slugs)
         if s:
             courts.append(s)
     # case shards
@@ -498,6 +511,15 @@ def build(a):
         n_cases += len(recs)
         objs = sorted((json.loads(r) for r in recs), key=lambda r: r["cnr"])
         pub.put(f"cnr/{shard}.json", {r["cnr"]: {k: v for k, v in r.items() if k != "cnr"} for r in objs}, cache=3600)
+    # case-number shards: "court|number/year" -> [[cnr, title, latest order, orders, outcome]], newest first
+    n_numbers = 0
+    for shard, recs in numbers.groups():
+        by = collections.defaultdict(list)
+        for r in recs:
+            nk, *rest = json.loads(r)
+            by[nk].append(rest)
+        n_numbers += len(recs)
+        pub.put(f"num/{shard}.json", {k: sorted(by[k], key=lambda e: (e[2] or "", e[0]), reverse=True) for k in sorted(by)}, cache=3600)
     # name search: entries by the first two letters of each name word; crowded prefixes split to three letters
     prefixes = {}
     for p2, ents in sorted(search.items()):
@@ -512,7 +534,7 @@ def build(a):
     courts.sort(key=lambda c: -c["cases"])
     total = {"cases": sum(c["cases"] for c in courts), "cases_with_counsel": sum(c["cases_with_counsel"] for c in courts),
              "orders": sum(c["orders"] for c in courts), "advocates": sum(c["advocates"] for c in courts),
-             "advocates_all": sum(c["advocates_all"] for c in courts), "archives": len(keys)}
+             "advocates_all": sum(c["advocates_all"] for c in courts), "archives": len(keys), "numbered": n_numbers}
     pub.put("courts.json", courts, cache=600)
     pub.put("search/index.json", {"prefixes": prefixes}, cache=600)
     manifest = {"format": FORMAT, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "parser": HC_PARSER_VERSION,
@@ -567,7 +589,7 @@ def work(a):
     if pending_archives(a.only) or a.no_build or stop_requested():
         log("not building: archives still pending elsewhere, or build disabled")
         return
-    state = hashlib.md5("\n".join(sorted(parsed_keys())).encode()).hexdigest()[:16]
+    state = hashlib.md5("\n".join([f"build {BUILD}"] + sorted(parsed_keys())).encode()).hexdigest()[:16]
     try:
         s3.put_object(Bucket=BUCKET, Key=f"{WORK}/builds/{state}", Body=socket.gethostname().encode(), IfNoneMatch="*")
     except ClientError:
