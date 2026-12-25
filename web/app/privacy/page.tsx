@@ -15,6 +15,8 @@ export default function Page() {
         to write a reply. Courtcard does not store the conversation. The service keeps only daily counters (message counts and spend) and a
         salted hash of the visitor&rsquo;s IP that changes every day, used to apply a daily limit. Do not include names, phone numbers, addresses
         or other personal details in a guide message.</p>
+      <p className="mt-3">The hearing diary on the delay page saves what you type in your own browser, and the date you enter on the case times page is
+        not saved at all. Neither is sent to Courtcard. Remove the entries, or clear this site&rsquo;s data in your browser, to delete the diary.</p>
       <h2 className="serif text-xl font-semibold mt-6 mb-2">Advocates and parties</h2>
       <p>Profiles contain only what is already public in court records: an advocate&rsquo;s name as printed in a judgment, the side they appeared
         for, and the recorded outcome. Party names appear as they do in the published judgment titles. Portraits and one-line descriptions come
