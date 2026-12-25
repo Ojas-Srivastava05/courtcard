@@ -1,0 +1,38 @@
+# How long High Court cases take, and the court standings (pipeline/hc_pace.py). Weekly, after Sunday's rebuild of the
+# full record; the result goes to the branch "hc-pace" (one commit, replaced each time) and update.yml puts it on the site.
+name: Case times and standings
+
+on:
+  schedule:
+    - cron: "10 1 * * 1"      # Monday 06:40 IST
+  workflow_dispatch:
+  push:
+    branches: [main, court-standings]
+    paths: ["pipeline/hc_pace.py", "pipeline/hc_kinds.py", ".github/workflows/pace.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hc-pace
+  cancel-in-progress: true
+
+jobs:
+  pace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: pipeline/requirements.txt }
+      - run: pip install -q -r pipeline/requirements.txt
+      - run: python pipeline/hc_pace.py --test
+      - run: python pipeline/hc_pace.py out/pace
+      - name: Publish to the hc-pace branch
+        run: |
+          cd out && git init -q -b hc-pace
+          git config user.name "courtcard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pace && git commit -q -m "case times and standings: $(date -u +%F)"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ github.token }}" | base64 -w0)" \
+            push -q -f "https://github.com/${{ github.repository }}" hc-pace
