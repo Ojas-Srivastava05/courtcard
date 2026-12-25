@@ -20,13 +20,13 @@ export default function RankingsPage() {
           <p className="text-ink-2 mt-3 max-w-[68ch] leading-relaxed">
             Supreme Court judgments {s.years[0]}–{s.years[1]}, ranked by outcomes <b>relative to baseline</b>: the share of favourable
             outcomes minus the share usually obtained for the same side in the same jurisdiction, adjusted toward zero for small samples
-            ({s.shrink_k} notional average outcomes are added to every record). Sort by appearances to see the most active counsel.
+            ({s.shrink_k} notional average outcomes are added to every record). Sort by appearances to see the most active counsel, or choose a range of years to count only the judgments from that time.
           </p>
         </div>
       </section>
       <div className="max-w-6xl mx-auto px-4 sm:px-5">
         <Suspense fallback={<div className="text-muted mt-8">Loading…</div>}>
-          <Boards initial={initial} initialCount={eligible.length} areas={s.areas} minDefault={s.min_ranked} minArea={s.min_area_ranked} />
+          <Boards initial={initial} initialCount={eligible.length} areas={s.areas} minDefault={s.min_ranked} minArea={s.min_area_ranked} years={[s.years[0], s.years[1]]} shrinkK={s.shrink_k} />
         </Suspense>
       </div>
     </div>
