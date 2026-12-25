@@ -50,6 +50,15 @@ export default function HomeJobs({ judgments, hcCases, since }: { judgments: str
           <Link href="/compare/" className="btn mt-4 self-start"><T en="Compare two advocates" hi="दो वकीलों की तुलना करें" /></Link>
         </section>
       </div>
+      <ul className="card mt-4 grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--line-2)]">
+        {([
+          ["/case-time/", "How long do cases like mine take?", "मेरे जैसे केस में कितना समय लगता है?", "The usual time in each High Court, and where your case stands.", "हर हाई कोर्ट का सामान्य समय, और आपका केस कहाँ है।"],
+          ["/delay/", "Is my case being delayed?", "क्या मेरे केस में देरी हो रही है?", "See who asked for each date, and what you can do. For any court.", "देखें हर तारीख़ किसने माँगी, और आप क्या कर सकते हैं। हर अदालत के लिए।"],
+          ["/standings/", "Court standings", "अदालत में वकीलों की स्थिति", "Advocates by results and time together, court by court.", "परिणाम और समय मिलाकर वकीलों की स्थिति, अदालत के अनुसार।"],
+        ] as const).map(([h, en, hi, sEn, sHi]) => (
+          <li key={h} className="p-5"><Link href={h} className="link font-semibold"><T en={en} hi={hi} /></Link><p className="text-sm text-muted mt-1"><T en={sEn} hi={sHi} /></p></li>
+        ))}
+      </ul>
     </>
   );
 }

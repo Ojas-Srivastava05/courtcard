@@ -8,6 +8,7 @@ import Avatar from "@/components/Avatar";
 import { courtShort } from "@/lib/fmt";
 import Term from "@/components/Term";
 import { T } from "@/lib/i18n";
+import { span, timeForTitle, usePaceIndex } from "@/lib/pace";
 
 export default function HcCaseView() {
   const cnr = (useSearchParams().get("cnr") ?? "").toUpperCase();
@@ -92,6 +93,7 @@ export function CaseBody({ c, actions, titleTag: H = "h1" }: { c: NonNullable<Hc
 function PlainSummary({ c }: { c: NonNullable<HcCase> }) {
   const k = c.case;
   const when = k.decided ? fmtDate(k.decided) : null;
+  const usual = timeForTitle(usePaceIndex(), k.court, k.title);
   const outcome = k.outcome === "p"
     ? <T en={<>The latest order we hold records the case as <Term k="allowed">allowed</Term>: the side that filed it got what it asked for, at least in part of that order.</>} hi={<>हमारे पास मौजूद नवीनतम आदेश में केस <Term k="allowed">स्वीकार</Term> दर्ज है: दायर करने वाले पक्ष को कम से कम आंशिक रूप से वह मिला जो उसने माँगा था।</>} />
     : k.outcome === "r"
@@ -113,6 +115,12 @@ function PlainSummary({ c }: { c: NonNullable<HcCase> }) {
         <li>
           <T en={<>{c.counsel.length} advocate{c.counsel.length === 1 ? " is" : "s are"} named in the orders.</>} hi={<>आदेशों में {c.counsel.length} वकील दर्ज हैं।</>} />
         </li>
+        {usual && (
+          <li>
+            <T en={<>Half the cases of this type decided by this court in recent years ended within {span(usual.median)} of being registered, and nine in ten within {span(usual.p90)}. <Link className="link" href={`/case-time/?court=${usual.slug}&p=${usual.kind}`}>Check how long yours has taken</Link>.</>}
+               hi={<>हाल के वर्षों में इस अदालत के इस प्रकार के आधे केस दर्ज होने के {span(usual.median, true)} के भीतर ख़त्म हुए, और दस में से नौ {span(usual.p90, true)} के भीतर। <Link className="link" href={`/case-time/?court=${usual.slug}&p=${usual.kind}`}>देखें आपके केस में कितना समय लगा</Link>।</>} />
+          </li>
+        )}
         <li className="text-ink-2">
           <T en={<>Next hearing dates and today&rsquo;s status are not shown here. Check them on <a className="link" href="https://hcservices.ecourts.gov.in/" target="_blank" rel="noopener noreferrer">eCourts High Court services</a> with the CNR.</>}
              hi={<>अगली सुनवाई की तारीख़ और आज की स्थिति यहाँ नहीं दिखती। इन्हें CNR से <a className="link" href="https://hcservices.ecourts.gov.in/" target="_blank" rel="noopener noreferrer">eCourts हाई कोर्ट सेवा</a> पर देखें।</>} />

@@ -6,6 +6,7 @@ import { rpc, forSide, HC_OUTCOME, type HcProfile } from "@/lib/db";
 import { fmtDate, pct } from "@/lib/fmt";
 import Avatar from "@/components/Avatar";
 import { courtShort } from "@/components/HcDb";
+import { StandingPanel } from "@/components/Standings";
 import { Metric, SectionTitle } from "@/components/ui";
 
 const TAG = { fav: ["Favourable", "text-pos"], unf: ["Unfavourable", "text-neg"], part: ["Partly", "text-mid"] } as const;
@@ -43,6 +44,7 @@ export default function HcCounsel() {
       </div>
       <p className="text-xs text-muted mt-3">Only cases whose final disposal says allowed, dismissed or partly allowed are scored, and only when the advocate&rsquo;s side is printed. Interim orders and &ldquo;disposed of&rdquo; matters are counted as cases but not scored.</p>
 
+      {p.court && <StandingPanel slug={a.slug} courtCode={p.court.code} />}
       <HcDocket cases={p.cases} />
       <section className="grid lg:grid-cols-2 gap-10 mt-12">
         <div>
