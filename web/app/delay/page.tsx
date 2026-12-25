@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { PageHead } from "@/components/PageHead";
 import DelayGuide from "@/components/DelayGuide";
 
@@ -18,9 +17,7 @@ export default function Page() {
         subHi="किसी भी अदालत में अपने केस की असली स्थिति कैसे जानें, और आप क्या कर सकते हैं।"
       />
       <div className="max-w-5xl mx-auto px-4 sm:px-5 py-8">
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
-          <DelayGuide />
-        </Suspense>
+        <DelayGuide />
       </div>
     </div>
   );
