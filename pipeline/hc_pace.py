@@ -14,7 +14,8 @@ metadata. Method (also on /methodology/):
 * Both are pulled towards "usual" for small records (K_TIME, K_RESULT notional average cases).
 * Position: the average of the advocate's place by result and place by time. Neither alone decides it.
 
-Adjournments and missed appearances are not used: the open data has little more than the final order of each case."""
+Adjournments are not used: the open data has little more than the final order of each case. Cases closed because nobody
+appeared are counted for the court, not held against an advocate: the order seldom says whose absence it was."""
 import argparse
 import collections
 import concurrent.futures as cf
@@ -45,6 +46,8 @@ RECENT = 3            # listed only if seen in the last three years; "how long" 
 MAX_ROWS = 1000       # per court and kind, those with most cases
 OUT_CODE = {"p": 1, "r": 2, "h": 3}
 SIDE = {"p": 1, "r": 2, "u": 0}
+# closed because the side that filed did not turn up or follow up ("DISMISSED FOR DEFAULT", "want of prosecution")
+NO_SHOW = re.compile(r"\bdefault\b|(?:non|want of)[\s-]*prosecution|non[\s-]*appearance", re.I)
 EPOCH = datetime.date(1970, 1, 1).toordinal()
 
 
@@ -84,7 +87,7 @@ def type_code(title):
 
 def shard_cases(shards):
     """Arrays for some case shards: one row per decided case, and one row per advocate in it (advocates with a profile only)."""
-    ks, ds, ct, oc, names = [], [], [], [], {}
+    ks, ds, ct, oc, ns, names = [], [], [], [], [], {}
     ai, asl, asd = [], [], []
     cts, slugs = {}, {}
     with cf.ThreadPoolExecutor(12) as ex:
@@ -102,11 +105,12 @@ def shard_cases(shards):
                     names[t] = kind_of(r["court"], r["t"]) or ""
                 i = len(ks)
                 ks.append(key(cnr)); ds.append(d); ct.append(cts[t]); oc.append(OUT_CODE.get(r["o"], 0))
+                ns.append(bool(NO_SHOW.search(r["disp"])))
                 for name, side, slug in r["counsel"]:
                     if slug:
                         ai.append(i); asd.append(SIDE.get(side, 0))
                         asl.append(slugs.setdefault((slug, name), len(slugs)))
-    return (np.array(ks, "u8"), np.array(ds, "i4"), np.array(ct, "i4"), np.array(oc, "i1"), [(*t, names[t]) for t in cts],
+    return (np.array(ks, "u8"), np.array(ds, "i4"), np.array(ct, "i4"), np.array(oc, "i1"), np.array(ns, "?"), [(*t, names[t]) for t in cts],
             np.array(ai, "i8"), np.array(asl, "i4"), np.array(asd, "i1"), list(slugs))
 
 
@@ -237,6 +241,7 @@ def durations(cases, codes, recent_year):
             if len(g) < MIN_COHORT:
                 continue
             e = one(g["days"].to_numpy())
+            e["no_show"] = int(g["no_show"].sum())
             e["years"] = [[int(y), int(v["median"]), int(v["size"])] for y, v in by_year.loc[court].iterrows() if v["size"] >= MIN_COHORT]
             if kind != "all":
                 e["types"] = [[codes[t], *(lambda o: (o["n"], o["q"][10], o["q"][18]))(one(t_g["days"].to_numpy()))]
@@ -255,7 +260,7 @@ def test():
     days = np.where(code == 0, rng.integers(1000, 3000, n), rng.integers(10, 60, n))
     days = np.where((who == 1), days * 0.6, days).astype(int)
     out = np.where(rng.random(n) < np.where(who == 1, 0.8, 0.5), 1, 2)
-    cases = pd.DataFrame({"court": 0, "code": code, "year": 2025, "kind": "criminal", "days": days, "outcome": out})
+    cases = pd.DataFrame({"court": 0, "code": code, "year": 2025, "kind": "criminal", "days": days, "outcome": out, "no_show": who == 0})
     app = pd.DataFrame({"case": np.arange(n), "slug": who, "side": 1})
     el, rows = standings(cases, app, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "criminal"]
     assert el == 3 and rows[0][0] == "b", rows
@@ -267,9 +272,12 @@ def test():
     r2 = {x[0]: x for x in standings(cases, app2, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "all"][1]}
     assert r2["b"][7] < 0 < r2["a"][7]
     d = durations(cases, ["A", "B"], 2023)[0]["criminal"]
-    assert d["n"] == n and len(d["q"]) == 21 and d["q"] == sorted(d["q"]) and {t[0] for t in d["types"]} == {"A", "B"}
+    assert d["n"] == n and d["no_show"] == (who == 0).sum() and len(d["q"]) == 21 and d["q"] == sorted(d["q"]) and {t[0] for t in d["types"]} == {"A", "B"}
     assert day("2047-01-01") is None and day("1212-12-12") is None and day("1970-01-02") == 1 and day("") is None
     assert type_code("W.P.(C)/617/2026 of A Vs B") == "WPC" and type_code("no number") == ""
+    for x, want in (("Disposed off/Dismissed for default", 1), ("Dismiss For Default/Want of Prosecution", 1), ("DISMISSED FOR NON-PROSECUTION", 1),
+                    ("D.F.D. FOR NON APPEARANCE", 1), ("DISMISSED", 0), ("WITHDRAWN BY PROSECUTION", 0)):
+        assert bool(NO_SHOW.search(x)) == bool(want), x
     print("ok")
 
 
@@ -287,20 +295,20 @@ def main():
     n_shards = min(a.shards, 1 << manifest["cnr_bits"])
     chunks = [list(range(i, min(i + 64, n_shards))) for i in range(0, n_shards, 64)]
     ctid, slugid, names, codes = {}, {}, [], []
-    K, D, T, O, AI, AS, AD = [], [], [], [], [], [], []
+    K, D, T, O, NS, AI, AS, AD = [], [], [], [], [], [], [], []
     base = 0
     with cf.ProcessPoolExecutor(a.workers) as ex:
-        for j, (k, d, t, o, tl, ai, asl, asd, sl) in enumerate(ex.map(shard_cases, chunks)):
+        for j, (k, d, t, o, no, tl, ai, asl, asd, sl) in enumerate(ex.map(shard_cases, chunks)):
             tm = np.array([ctid.setdefault(x, len(ctid)) for x in tl] or [0], "i4")
             for s, nm in sl:
                 if s not in slugid:
                     slugid[s] = len(names); names.append((s, nm))
             sm = np.array([slugid[s] for s, _ in sl] or [0], "i4")
-            K.append(k); D.append(d); T.append(tm[t]); O.append(o); AI.append(ai + base); AS.append(sm[asl]); AD.append(asd)
+            K.append(k); D.append(d); T.append(tm[t]); O.append(o); NS.append(no); AI.append(ai + base); AS.append(sm[asl]); AD.append(asd)
             base += len(k)
             if j % 32 == 0:
                 log(f"case shards {(j + 1) * 64}/{n_shards}: {base:,} decided cases")
-        K, D, T, O = map(np.concatenate, (K, D, T, O))
+        K, D, T, O, NS = map(np.concatenate, (K, D, T, O, NS))
         log(f"{len(K):,} decided cases, {len(names):,} advocates; reading registration dates")
         rk, rd = [], []
         files = metadata_files()
@@ -325,7 +333,7 @@ def main():
     kinds = pd.Categorical([t[2] for t in tl], categories=["", *KINDS])
     year = (D.astype("datetime64[D]").astype("datetime64[Y]").astype("i4") + 1970).astype("i2")
     cases = pd.DataFrame({"court": cidx[T], "code": T, "year": year, "kind": pd.Categorical.from_codes(kinds.codes[T], categories=kinds.categories),
-                          "days": days.astype("i4"), "outcome": O})
+                          "days": days.astype("i4"), "outcome": O, "no_show": NS})
     new = np.cumsum(ok) - 1
     AI, AS, AD = np.concatenate(AI), np.concatenate(AS), np.concatenate(AD)
     keep = ok[AI]
