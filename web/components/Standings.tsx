@@ -114,14 +114,20 @@ export function TimeCell({ time, timed }: { time: number; timed: number }) {
   );
 }
 
-/** On an advocate's page: their place in the court's standings, if they have one. */
-export function StandingPanel({ slug, courtCode }: { slug: string; courtCode: string }) {
+/** An advocate's row in their court's standings (all kinds of case), when they are listed there. */
+export function useStanding(slug: string, courtCode: string | undefined) {
   const ix = usePaceIndex();
   const c = ix?.courts.find((x) => x.code === courtCode);
   const d = usePace<Data>(c && has(c, "all") ? `standings-${c.slug}-all.json` : null);
-  const i = d ? d.rows.findIndex((r) => r[0] === slug) : -1;
-  if (!c || !d || i < 0) return null;
-  const r = d.rows[i];
+  const r = d?.rows.find((x) => x[0] === slug);
+  return c && r ? { c, r } : null;
+}
+
+/** On an advocate's page: how they compare with the court's usual, if they are listed. */
+export function StandingPanel({ slug, courtCode }: { slug: string; courtCode: string }) {
+  const s = useStanding(slug, courtCode);
+  if (!s) return null;
+  const { c, r } = s;
   return (
     <section className="card p-5 mt-8" aria-labelledby="sp-h">
       <h2 id="sp-h" className="serif text-xl font-semibold"><T en="Against this court's usual" hi="इस अदालत के सामान्य स्तर की तुलना में" /></h2>

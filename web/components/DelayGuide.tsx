@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import HearingDiary from "@/components/HearingDiary";
 import LegalAid from "@/components/LegalAid";
-import { T } from "@/lib/i18n";
+import { T, useLang, useT } from "@/lib/i18n";
 
 function S({ id, en, hi, children }: { id: string; en: string; hi: string; children: React.ReactNode }) {
   return (
@@ -13,6 +14,25 @@ function S({ id, en, hi, children }: { id: string; en: string; hi: string; child
   );
 }
 const Out = ({ href, children }: { href: string; children: React.ReactNode }) => <a className="link" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+
+/** A ready message to the lawyer, in the reader's language, to edit and copy. */
+function LawyerMessage() {
+  const hi = useLang() === "hi";
+  const t = useT();
+  const text = hi
+    ? "नमस्ते, मैं अपने केस की स्थिति समझना चाहता/चाहती हूँ। कृपया बताएँ:\n1. पिछली सुनवाई किस लिए थी और अदालत ने क्या आदेश दिया?\n2. पिछले तीन स्थगन किसने माँगे और क्यों?\n3. अगली तारीख़ कब है और उस दिन क्या होना है?\n4. अंतिम सुनवाई से पहले क्या बाकी है, और मुझसे क्या चाहिए?\n5. क्या हम जल्दी सुनवाई की अर्ज़ी दे सकते हैं?\nकृपया आदेशों की प्रतियाँ भी भेज दें। धन्यवाद।"
+    : "Namaste, I would like to understand where my case stands. Please could you tell me:\n1. What was the last hearing for, and what did the court order?\n2. Who asked for the last three adjournments, and why?\n3. When is the next date, and what is it for?\n4. What is left before the final hearing, and what do you need from me?\n5. Can we apply for an early hearing?\nPlease also send me copies of the orders. Thank you.";
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="card p-4">
+      <p className="whitespace-pre-line text-[15px] text-ink">{text}</p>
+      <div className="flex flex-wrap items-center gap-3 mt-3">
+        <button type="button" className="btn" onClick={() => navigator.clipboard.writeText(text).then(() => setMsg(t("Copied.", "कॉपी हो गया।")), () => setMsg(t("Copying was blocked. Select the text instead.", "कॉपी नहीं हो सका। टेक्स्ट चुनकर कॉपी करें।")))}><T en="Copy message" hi="संदेश कॉपी करें" /></button>
+        <span className="text-[13px]" aria-live="polite">{msg}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function DelayGuide() {
   return (
@@ -52,7 +72,8 @@ export default function DelayGuide() {
             ["May I have copies of the orders and what has been filed for me?", "क्या मुझे आदेशों और मेरी ओर से दाख़िल काग़ज़ों की प्रतियाँ मिल सकती हैं?"],
           ].map(([en, hi]) => <li key={en}><T en={en} hi={hi} /></li>)}
         </ul>
-        <p><T en="Ask in writing, by message or email, and keep the replies." hi="लिखकर पूछें, संदेश या ईमेल से, और जवाब सँभालकर रखें।" /></p>
+        <p><T en="Ask in writing, by message or email, and keep the replies. This is a polite message you can send as it is:" hi="लिखकर पूछें, संदेश या ईमेल से, और जवाब सँभालकर रखें। यह विनम्र संदेश आप ऐसे ही भेज सकते हैं:" /></p>
+        <LawyerMessage />
       </S>
 
       <S id="law" en="What the law says about adjournments" hi="स्थगन के बारे में क़ानून क्या कहता है">
