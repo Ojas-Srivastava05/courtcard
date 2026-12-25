@@ -1,10 +1,10 @@
 {
- "generated": "2026-12-24",
- "judgments": 43600,
- "with_counsel": 38927,
- "appearances": 352194,
- "advocates_total": 62860,
- "advocates_profiled": 25049,
+ "generated": "2026-12-25",
+ "judgments": 43610,
+ "with_counsel": 38937,
+ "appearances": 352318,
+ "advocates_total": 62885,
+ "advocates_profiled": 25059,
  "years": [
   1950,
   2026
@@ -86,33 +86,33 @@
   "2023": 854,
   "2024": 782,
   "2025": 897,
-  "2026": 277
+  "2026": 287
  },
  "outcomes": {
-  "other": 4877,
-  "res_win": 17683,
-  "pet_win": 18274,
+  "other": 4881,
+  "res_win": 17685,
+  "pet_win": 18278,
   "partial": 2264,
   "remand": 502
  },
  "outcome_sources": {
   "none": 468,
-  "registry": 40612,
+  "registry": 40622,
   "operative": 556,
   "headnote": 1964
  },
  "side_mean": {
-  "pet": 0.5077,
-  "res": 0.4923
+  "pet": 0.5078,
+  "res": 0.4922
  },
  "baselines": {
   "pet|Civil": [
    0.5206,
-   25834
+   25839
   ],
   "res|Civil": [
    0.4794,
-   25834
+   25839
   ],
   "pet|Other": [
    0.3821,
@@ -123,12 +123,12 @@
    1747
   ],
   "pet|Criminal": [
-   0.5254,
-   8592
+   0.5255,
+   8593
   ],
   "res|Criminal": [
-   0.4746,
-   8592
+   0.4745,
+   8593
   ],
   "pet|Writ / Original": [
    0.3809,
@@ -139,19 +139,19 @@
    2036
   ],
   "pet|Advisory": [
-   0.507,
+   0.5071,
    2
   ],
   "res|Advisory": [
-   0.493,
+   0.4929,
    2
   ],
   "pet|Review / Curative": [
-   0.4131,
+   0.4132,
    7
   ],
   "res|Review / Curative": [
-   0.5869,
+   0.5868,
    7
   ],
   "pet|Contempt": [
@@ -177,8 +177,8 @@
  ],
  "juris": {
   "Other": 1944,
-  "Civil": 28970,
-  "Criminal": 9635,
+  "Civil": 28978,
+  "Criminal": 9637,
   "Writ / Original": 3004,
   "Advisory": 26,
   "Review / Curative": 10,
@@ -188,13 +188,103 @@
  "min_area_ranked": 8,
  "shrink_k": 15,
  "sides": {
-  "pet": 108636,
-  "res": 133312,
+  "pet": 108688,
+  "res": 133384,
   "unk": 110246
  },
  "sides_inferred": 2509,
- "argued": 23545,
+ "argued": 23559,
  "latest": [
+  {
+   "id": "2026_12_296_302",
+   "d": "2026-12-04",
+   "t": "UNION OF INDIA & ORS. versus KANHAIYA LAL & ORS.",
+   "cite": "[2026] 12 S.C.R. 296",
+   "o": "res_win",
+   "area": "Tax",
+   "n": 7
+  },
+  {
+   "id": "2026_12_269_286",
+   "d": "2026-12-02",
+   "t": "M/S INDIAN OIL CORPORATION LIMITED versus THE STATE OF KARNATAKA",
+   "cite": "[2026] 12 S.C.R. 269",
+   "o": "pet_win",
+   "area": "Tax",
+   "n": 23
+  },
+  {
+   "id": "2026_12_287_295",
+   "d": "2026-12-02",
+   "t": "SHIVMURAT SAKET versus THE STATE OF MADHYA PRADESH & ANR.",
+   "cite": "[2026] 12 S.C.R. 287",
+   "o": "other",
+   "area": "Criminal law",
+   "n": 9
+  },
+  {
+   "id": "2026_12_98_109",
+   "d": "2026-11-23",
+   "t": "J. SAKTHI DEVI @ CHRITI versus JOSEPH CHARLES",
+   "cite": "[2026] 12 S.C.R. 98",
+   "o": "pet_win",
+   "area": "Family",
+   "n": 9
+  },
+  {
+   "id": "2026_12_235_268",
+   "d": "2026-11-18",
+   "t": "BIBOL TOPPO & ORS. versus STATE OF ODISHA & ORS.",
+   "cite": "[2026] 12 S.C.R. 235",
+   "o": "other",
+   "area": "Land & property",
+   "n": 19
+  },
+  {
+   "id": "2026_12_39_48",
+   "d": "2026-11-18",
+   "t": "BHARAT BHUSHAN JAIN (DEAD) THROUGH LRS. AND OTHERS ETC. versus M/S GOODYEAR INDIA LTD. AND ANOTHER",
+   "cite": "[2026] 12 S.C.R. 39",
+   "o": "res_win",
+   "area": "Land & property",
+   "n": 14
+  },
+  {
+   "id": "2026_12_49_58",
+   "d": "2026-11-18",
+   "t": "PRITHVIRAJ S. SINGH (DECEASED) THROUGH LRS. ETC. versus THE SECRETARY, SCHOOL EDUCATION DEPARTMENT, STATE OF MAHARASHTRA",
+   "cite": "[2026] 12 S.C.R. 49",
+   "o": "other",
+   "area": "Service & labour",
+   "n": 13
+  },
+  {
+   "id": "2026_12_59_70",
+   "d": "2026-11-18",
+   "t": "ASHOK KUMAR versus CENTRAL BANK OF INDIA & ORS.",
+   "cite": "[2026] 12 S.C.R. 59",
+   "o": "other",
+   "area": "Service & labour",
+   "n": 6
+  },
+  {
+   "id": "2026_12_12_38",
+   "d": "2026-11-17",
+   "t": "KU. KIRAN D/O PURUSHOTTAM BHUJADE versus SUDHIR SHIKSHAN SANSTHA & ORS.",
+   "cite": "[2026] 12 S.C.R. 12",
+   "o": "pet_win",
+   "area": "Service & labour",
+   "n": 15
+  },
+  {
+   "id": "2026_12_71_97",
+   "d": "2026-11-17",
+   "t": "HAR PARSAD GAUR versus STATE (NCT OF DELHI)",
+   "cite": "[2026] 12 S.C.R. 71",
+   "o": "pet_win",
+   "area": "Criminal law",
+   "n": 9
+  },
   {
    "id": "2026_11_523_530",
    "d": "2026-11-16",
@@ -212,96 +302,6 @@
    "o": "pet_win",
    "area": "Criminal law",
    "n": 11
-  },
-  {
-   "id": "2026_11_540_566",
-   "d": "2026-11-16",
-   "t": "DR. G. SRINIVASAN versus UNION OF INDIA & ORS.",
-   "cite": "[2026] 11 S.C.R. 540",
-   "o": "res_win",
-   "area": "Service & labour",
-   "n": 20
-  },
-  {
-   "id": "2026_11_567_590",
-   "d": "2026-11-16",
-   "t": "M/S. STERLING AND WILSON PVT. LTD versus UNION OF INDIA AND OTHERS",
-   "cite": "[2026] 11 S.C.R. 567",
-   "o": "pet_win",
-   "area": "Tax",
-   "n": 10
-  },
-  {
-   "id": "2026_11_436_451",
-   "d": "2026-11-06",
-   "t": "THE CHAIRMAN NATIONAL BOOK TRUST, INDIA AND ANOTHER versus A.R. ABDUL GAFFAR AND OTHERS",
-   "cite": "[2026] 11 S.C.R. 436",
-   "o": "res_win",
-   "area": "Constitutional",
-   "n": 13
-  },
-  {
-   "id": "2026_11_452_475",
-   "d": "2026-11-06",
-   "t": "CHATUR SINGH DHRUW versus THE STATE OF CHHATTISGARH & ORS.",
-   "cite": "[2026] 11 S.C.R. 452",
-   "o": "res_win",
-   "area": "Service & labour",
-   "n": 10
-  },
-  {
-   "id": "2026_11_476_482",
-   "d": "2026-11-06",
-   "t": "YUSUF versus VIGYAPAN LOKE DELHI ADVERTISING CGHS LTD.",
-   "cite": "[2026] 11 S.C.R. 476",
-   "o": "pet_win",
-   "area": "Land & property",
-   "n": 7
-  },
-  {
-   "id": "2026_11_483_508",
-   "d": "2026-11-06",
-   "t": "J. RAJESH (MINOR) THR. HIS MOTHER AND NATURAL GUARDIAN J. GOMATHI versus M. KUMARAN (DEAD) THR. LRS. & ORS.",
-   "cite": "[2026] 11 S.C.R. 483",
-   "o": "res_win",
-   "area": "Land & property",
-   "n": 8
-  },
-  {
-   "id": "2026_11_509_522",
-   "d": "2026-11-06",
-   "t": "UNION OF INDIA & OTHERS versus ROHITH NATHAN AND ANOTHER, ETC.",
-   "cite": "[2026] 11 S.C.R. 509",
-   "o": "other",
-   "area": "Service & labour",
-   "n": 36
-  },
-  {
-   "id": "2026_11_347_400",
-   "d": "2026-11-05",
-   "t": "SRI SUJIT DAS AND ORS. ETC. versus UNION OF INDIA",
-   "cite": "[2026] 11 S.C.R. 347",
-   "o": "pet_win",
-   "area": "Criminal law",
-   "n": 11
-  },
-  {
-   "id": "2026_11_401_420",
-   "d": "2026-11-05",
-   "t": "SAU. KAMALBAI WAMAN PATIL versus THE STATE OF MAHARASHTRA",
-   "cite": "[2026] 11 S.C.R. 401",
-   "o": "pet_win",
-   "area": "Criminal law",
-   "n": 6
-  },
-  {
-   "id": "2026_11_421_435",
-   "d": "2026-11-05",
-   "t": "G. PAZHANIVEL versus S. THILAGAVATHY",
-   "cite": "[2026] 11 S.C.R. 421",
-   "o": "pet_win",
-   "area": "Land & property",
-   "n": 14
   }
  ]
 }
