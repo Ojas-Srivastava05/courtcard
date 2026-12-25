@@ -194,7 +194,7 @@ jobs:
       - name: Smoke test
         run: |
           sleep 20
-          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /cause-lists/ /guide/ /case-time/ /standings/ /delay/ /data/pace/index.json /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /data/causelists/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
+          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /cause-lists/ /guide/ /case-time/ /standings/ /delay/ /data/pace/index.json /data/search.json /data/rank-years.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /data/causelists/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
             # Pages can answer 503 for a few seconds right after a deploy: retry before calling it a failure
             for i in 1 2 3 4 5; do code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); [ "$code" = 200 ] && break; sleep 10; done
             echo "$p $code"; test "$code" = 200

@@ -42,3 +42,23 @@ export function decode(d: Wire): RankRow[] {
     };
   });
 }
+
+/** /data/rank-years.json: per advocate, flat groups of [year, 2 * area + argued, appearances, w, l, p, expected x 1000]. */
+export type YearCells = { areas: string[]; rows: Record<string, number[]> };
+const STEP = 7;
+
+/** One advocate's figures from the judgments of `from` to `to` only; null when there are none that match. */
+export function inRange(cells: number[] | undefined, from: number, to: number, area: number, arguedOnly: boolean, shrinkK: number): (Stat & { apps: number }) | null {
+  if (!cells) return null;
+  let apps = 0, seen = 0, w = 0, l = 0, p = 0, e = 0;
+  for (let i = 0; i < cells.length; i += STEP) {
+    if (cells[i] < from || cells[i] > to) continue;
+    apps += cells[i + 2];
+    const k = cells[i + 1];
+    if ((area >= 0 && k >> 1 !== area) || (arguedOnly && !(k & 1))) continue;
+    seen += cells[i + 2]; w += cells[i + 3]; l += cells[i + 4]; p += cells[i + 5]; e += cells[i + 6];
+  }
+  if (!seen) return null;
+  const n = w + l + p;
+  return { apps, n, w, l, p, wae_shrunk: n ? (w + p / 2 - e / 1000) / (n + shrinkK) : null };
+}

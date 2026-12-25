@@ -300,7 +300,8 @@ def build(min_apps):
     out_dir = os.path.join(WEB, "public/data/adv")
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(out_dir, exist_ok=True)
-    index = []
+    index, cells = [], {}
+    areas = sorted({c["area"] for c in cases})
     # Wikidata identity (portrait, short description) for profiles that pass the date checks
     person_of, photo_of = {}, {}
     for k in keys:
@@ -380,6 +381,9 @@ def build(min_apps):
             "arg": {"apps": rec_argued["apps"], "n": rec_argued["dec"], "w": rec_argued["w"], "l": rec_argued["l"], "p": rec_argued["p"], "wae_shrunk": rec_argued["wae_shrunk"]},
         })
 
+        if len(apps) >= 5 and "Name may be incomplete" not in tags:  # the advocates on the rankings page
+            cells[profile["slug"]] = year_cells(apps, areas)
+
     # ---------------- site summary
     oc = collections.Counter(c["outcome"] for c in cases)
     years = collections.Counter(c["year"] for c in cases)
@@ -396,7 +400,7 @@ def build(min_apps):
         "outcome_sources": dict(collections.Counter(c["outcome_src"] for c in cases)),
         "side_mean": {k: round(v, 4) for k, v in side_mean.items()},
         "baselines": base_table,
-        "areas": sorted({c["area"] for c in cases}),
+        "areas": areas,
         "juris": dict(collections.Counter(c["juris"] for c in cases)),
         "min_ranked": MIN_RANKED, "min_area_ranked": MIN_AREA_RANKED, "shrink_k": SHRINK_K,
         "sides": dict(collections.Counter(a["side"] for c in cases for a in c["counsel"])),
@@ -408,6 +412,8 @@ def build(min_apps):
     json.dump(index, open(os.path.join(WEB, "data/index.json"), "w"), separators=(",", ":"))
     # compact search index for the browser
     json.dump([[i["slug"], i["name"], i["apps"]] + ([i["photo"]] if i.get("photo") else []) for i in index], open(os.path.join(WEB, "public/data/search.json"), "w"), separators=(",", ":"))
+    # what the rankings page needs to recount any range of years
+    json.dump({"areas": areas, "rows": cells}, open(os.path.join(WEB, "public/data/rank-years.json"), "w"), separators=(",", ":"))
     write_judgments(cases, slug_of, resolve, summary)
     write_insights(cases, index, slug_of, resolve)
     write_downloads(cases, index)
@@ -435,6 +441,19 @@ def record(apps):
         "wae_shrunk": round((actual - exp) / (dec + SHRINK_K), 3) if dec else None,
         "ci": wilson(actual, dec) if dec else None,
     }
+
+
+def year_cells(apps, areas):
+    """Appearances summed by year, subject area and whether named as arguing, as one flat list of
+    [year, 2 * area + argued, appearances, w, l, p, expected x 1000] groups."""
+    g = collections.defaultdict(lambda: [0, 0, 0, 0, 0.0])
+    for a in apps:
+        v = g[(a["case"]["year"], 2 * areas.index(a["case"]["area"]) + bool(a["argued"]))]
+        v[0] += 1
+        if a["score"] is not None:
+            v[1 if a["score"] == 1 else 2 if a["score"] == 0 else 3] += 1
+            v[4] += a["exp"]
+    return [x for (y, k), v in sorted(g.items()) for x in (y, k, *v[:4], round(v[4] * 1000))]
 
 
 def group(apps, keyf):
