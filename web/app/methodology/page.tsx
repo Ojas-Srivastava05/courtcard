@@ -148,7 +148,7 @@ export default function Methodology() {
       </p>
       <p className="mt-3">The <Link className="link" href="/standings/">court standings</Link> use two measures, each against the same court:</p>
       <ul className="list-disc pl-5 space-y-2 mt-2">
-        <li><b>Results.</b> The advocate&rsquo;s favourable share of scored cases, minus the usual share for the same court, case type and side: <code className="text-accent">Σ(result − usual) ÷ (scored + 15)</code>, in percentage points. A partly allowed case counts as half.</li>
+        <li><b>Results.</b> The advocate&rsquo;s favourable share of scored cases, minus the usual share for the same court, case type and side: <code className="text-accent">Σ(result − usual) ÷ (scored + 15)</code>, in percentage points. A partly allowed case counts as half. Unlike on advocate pages, a case dismissed for default or non-prosecution counts as unfavourable for the side that filed it (and is not scored for the other side).</li>
         <li><b>Time.</b> For each case, the share of cases of the same court, the same case type and the same year of decision that took longer. The figure shown is the average: <code className="text-accent">(Σ share + 50 × 20) ÷ (timed cases + 20)</code>. 50 is usual; above 50 is quicker. Cases closed because no one appeared are left out, so they earn no credit for being quick.</li>
       </ul>
       <p className="mt-3">
@@ -157,8 +157,9 @@ export default function Methodology() {
         holds up to 1,000 advocates, those with the most cases. &ldquo;Above usual&rdquo; means 2 points or more for results and 53 or more for time.
       </p>
       <p className="mt-3">
-        Adjournments and missed appearances are not used. The open dataset holds about one order per case, usually the last, so it does not show who
-        asked for each date. Cases closed because no one appeared are counted for the court on the case times page, not against an advocate. Time
+        Adjournments and single missed hearings are not used. The open dataset holds about one order per case, usually the last, so it does not show who
+        asked for each date. In 96 of 112 sampled orders with a default or non-prosecution label, the text confirmed it; one Bombay label
+        (&ldquo;Disposed off/Dismissed for default&rdquo;) covers many other endings and is not treated as one. Time
         also depends on the court, the other side and the case, so it is not evidence of anyone&rsquo;s conduct. Law firms are not listed. Delhi has
         no figures because the open data does not record how its cases ended. The figures are rebuilt weekly.
       </p>

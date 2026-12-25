@@ -11,12 +11,12 @@ metadata. Method (also on /methodology/):
 * It is compared only with cases of the same court, the same case type ("CRL.A", not all criminal work) and the same year
   of decision, when there are at least MIN_COHORT of them. `time` is the share of those cases that took longer: 50 is usual.
 * Cases closed because nobody appeared are left out of the time comparison, so they earn no credit for being quick.
-* A result is compared with the usual rate for the same court, case type and side.
+* A result is compared with the usual rate for the same court, case type and side. A case closed because nobody pursued it
+  is an unfavourable end for the side that filed it, and is not scored for the other side.
 * Both are pulled towards "usual" for small records (K_TIME, K_RESULT notional average cases).
 * Position: the average of the advocate's place by result and place by time. Neither alone decides it.
 
-Adjournments are not used: the open data has little more than the final order of each case. Cases closed because nobody
-appeared are counted for the court, not held against an advocate: the order seldom says whose absence it was."""
+Adjournments and single missed hearings are not used: the open data has little more than the final order of each case."""
 import argparse
 import collections
 import concurrent.futures as cf
@@ -46,9 +46,11 @@ K_TIME, K_RESULT = 20, 15
 RECENT = 3            # listed only if seen in the last three years; "how long" figures use cases decided since then
 MAX_ROWS = 1000       # per court and kind, those with most cases
 OUT_CODE = {"p": 1, "r": 2, "h": 3}
+LAPSED = 4
 SIDE = {"p": 1, "r": 2, "u": 0}
 # closed because the side that filed did not turn up or follow up ("DISMISSED FOR DEFAULT", "want of prosecution")
-NO_SHOW = re.compile(r"\bdefault\b|(?:non|want of)[\s-]*prosecution|non[\s-]*appearance", re.I)
+# Bombay's "Disposed off/Dismissed for default" is a catch-all: of 24 such orders read, 4 were for non-appearance. Not counted.
+NO_SHOW = re.compile(r"^(?!.*dispos).*(?:\bdefault\b|(?:non|want of)[\s-]*prosecution|non[\s-]*appearance)", re.I)
 # law firms, and labels read as names, have no place in a list of advocates (they still count as cases of the court)
 NOT_LISTED = re.compile(r"\bassociates\b|\bchambers\b|\bllp\b|\blaw (?:firm|global|juris)\b|^(?:live|sbg) law$|\btoday$|"
                         r"^(?:supp|add|addl|sr)[\s.-]*(?:scc|cgc|pccg|ag|aag|gp|[ivx]+)$", re.I)
@@ -191,14 +193,17 @@ def standings(cases, app, names, recent_year):
     i = app["case"].to_numpy()
     a = pd.DataFrame({"slug": app["slug"].to_numpy(), "court": c["court"].to_numpy()[i], "kind": c["kind"].to_numpy()[i],
                       "code": c["code"].to_numpy()[i], "side": app["side"].to_numpy(), "year": c["year"].to_numpy()[i],
-                      "longer": longer[i], "o": c["outcome"].to_numpy()[i]})
+                      "longer": longer[i]})
     # usual result for the side: over cases, not over advocates, so a crowded bench of counsel does not weigh more
-    s = c[c["outcome"] > 0]
-    pet = np.select([s["outcome"] == 1, s["outcome"] == 2], [1.0, 0.0], 0.5)
-    base = pd.DataFrame({"court": s["court"], "code": s["code"], "v": pet}).groupby(["court", "code"])["v"].agg(["mean", "size"])
-    base = base[base["size"] >= MIN_COHORT]["mean"].rename("base").reset_index()
-    a = a.merge(base, on=["court", "code"], how="left")
-    scored = (a["o"].to_numpy() > 0) & (a["side"].to_numpy() > 0) & a["base"].notna().to_numpy()
+    # LAPSED: closed because the side that filed did not pursue it. Unfavourable for that side; says nothing about the other side.
+    oc = np.where((c["outcome"].to_numpy() == 0) & c["no_show"].to_numpy(), LAPSED, c["outcome"].to_numpy())
+    a["o"] = oc[i]
+    s = c.assign(v=np.select([oc == 1, oc == 3], [1.0, 0.5], 0.0))[["court", "code", "v"]]
+    for col, rows in (("base_p", oc > 0), ("base_r", (oc > 0) & (oc != LAPSED))):
+        b = s[rows].groupby(["court", "code"])["v"].agg(["mean", "size"])
+        a = a.merge(b[b["size"] >= MIN_COHORT]["mean"].rename(col).reset_index(), on=["court", "code"], how="left")
+    a["base"] = np.where(a["side"] == 1, a["base_p"], a["base_r"])
+    scored = (a["o"].to_numpy() > 0) & (a["side"].to_numpy() > 0) & ~((a["o"] == LAPSED) & (a["side"] == 2)).to_numpy() & a["base"].notna().to_numpy()
     side_p = a["side"].to_numpy() == 1
     o = a["o"].to_numpy()
     got = np.select([o == 3, o == 1], [0.5, side_p.astype(float)], (~side_p).astype(float))
@@ -280,12 +285,17 @@ def test():
     early = cases.assign(no_show=(who == 1) & (days < 1200))
     r3 = {x[0]: x for x in standings(early, app, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "all"][1]}
     assert r3["b"][8] < r["b"][8] and r3["b"][9] < r["b"][9], (r3["b"], r["b"])
+    # lapsed cases: a loss for the filing side, no score for the other
+    lap = cases.assign(no_show=(who == 0) & (out == 1), outcome=np.where((who == 0) & (out == 1), 0, out))
+    lp = {x[0]: x for x in standings(lap, app, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "all"][1]}
+    lr = {x[0]: x for x in standings(lap, app2, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "all"][1]}
+    assert lp["a"][6] == 0 and lp["a"][5] == (who == 0).sum() and lr["a"][5] == ((who == 0) & (out == 2)).sum(), (lp["a"], lr["a"])
     cases["no_show"] = who == 0
     d = durations(cases, ["A", "B"], 2023)[0]["criminal"]
     assert d["n"] == n and d["no_show"] == (who == 0).sum() and len(d["q"]) == 21 and d["q"] == sorted(d["q"]) and {t[0] for t in d["types"]} == {"A", "B"}
     assert day("2047-01-01") is None and day("1212-12-12") is None and day("1970-01-02") == 1 and day("") is None
     assert type_code("W.P.(C)/617/2026 of A Vs B") == "WPC" and type_code("no number") == ""
-    for x, want in (("Disposed off/Dismissed for default", 1), ("Dismiss For Default/Want of Prosecution", 1), ("DISMISSED FOR NON-PROSECUTION", 1),
+    for x, want in (("Disposed off/Dismissed for default", 0), ("Dispossed Off/Dismiss for Default", 0), ("DISMISSED FOR DEFAULT", 1), ("Dismiss For Default/Want of Prosecution", 1), ("DISMISSED FOR NON-PROSECUTION", 1),
                     ("D.F.D. FOR NON APPEARANCE", 1), ("DISMISSED", 0), ("WITHDRAWN BY PROSECUTION", 0)):
         assert bool(NO_SHOW.search(x)) == bool(want), x
     for x, want in (("Desai Associates", 1), ("Live Law", 1), ("Sr. Cgc", 1), ("Sr. -Iii", 1), ("J. Today", 1), ("Ag Joshi", 0), ("S. K. Law", 0),
