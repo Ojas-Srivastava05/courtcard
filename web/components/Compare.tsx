@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { Person, Profile } from "@/lib/data";
 import { rpc, forSide, type HcProfile } from "@/lib/db";
 import Search from "@/components/Search";
+import { ResultCell, TimeCell, useStanding } from "@/components/Standings";
 import Avatar from "@/components/Avatar";
 import Term from "@/components/Term";
 import { profileHref, asset, pdfUrl } from "@/lib/links";
@@ -16,7 +17,7 @@ import { T, useT } from "@/lib/i18n";
 type Kind = "sc" | "hc";
 type R = "W" | "L" | "D" | "-";
 type Who = {
-  kind: Kind; slug: string; name: string; court: string; href: string; photo?: Person["photo"];
+  kind: Kind; slug: string; name: string; court: string; courtCode?: string; href: string; photo?: Person["photo"];
   apps: number; scored: number; w: number; l: number; p: number; win: number | null; exp: number | null; rel: number | null;
   first: number; last: number; area?: string; pet: number; res: number; sample: number;
   cases: { id: string; side: "p" | "r" | "u"; r: R; d: string | null; t: string; cite?: string }[];
@@ -45,7 +46,7 @@ function fromHc(d: HcProfile): Who {
   const scored = a.w + a.l + a.p;
   const R_OF = { fav: "W", unf: "L", part: "D" } as const;
   return {
-    kind: "hc", slug: a.slug, name: a.name, court: d.court ? `${courtShort(d.court.name)} High Court` : "High Court", href: `/high-courts/counsel/?id=${a.slug}`,
+    kind: "hc", slug: a.slug, name: a.name, courtCode: a.court, court: d.court ? `${courtShort(d.court.name)} High Court` : "High Court", href: `/high-courts/counsel/?id=${a.slug}`,
     apps: a.apps, scored, w: a.w, l: a.l, p: a.p, win: scored >= 5 ? (a.w + a.p / 2) / scored : null, exp: null, rel: null,
     first: a.first_year, last: a.last_year, pet: d.cases.filter((c) => c.side === "p").length, res: d.cases.filter((c) => c.side === "r").length, sample: d.cases.length,
     cases: d.cases.map((c) => { const o = forSide(c.o, c.side); return { id: c.cnr, side: c.side as "p" | "r" | "u", r: o ? R_OF[o] : "-", d: c.d, t: c.t }; }),
@@ -183,6 +184,9 @@ function Row({ label, a, b, note, cls }: { label: React.ReactNode; a: React.Reac
 
 function Table({ A, B }: { A: Who; B: Who }) {
   const mixed = A.kind !== B.kind;
+  const sa = useStanding(A.slug, A.courtCode), sb = useStanding(B.slug, B.courtCode);
+  const cell = (s: typeof sa, what: "result" | "time") => !s ? <span className="text-base font-normal text-muted font-sans"><T en="Not listed" hi="सूची में नहीं" /></span>
+    : <span className="font-sans font-normal">{what === "result" ? <ResultCell rel={s.r[7]} win={s.r[6]} scored={s.r[5]} /> : <TimeCell time={s.r[9]} timed={s.r[8]} />}</span>;
   const res = (x: Who) => <span className="text-base"><span className="text-pos">{x.w}</span> / <span className="text-neg">{x.l}</span> / <span className="text-mid">{x.p}</span></span>;
   const na = <span className="text-base font-normal text-muted"><T en="Not calculated" hi="गणना नहीं" /></span>;
   return (
@@ -211,10 +215,16 @@ function Table({ A, B }: { A: Who; B: Who }) {
         <Row label={<Term k="success"><T en="Success rate" hi="सफलता दर" /></Term>} a={pct(A.win)} b={pct(B.win)}
           note={<T en="Favourable results as a share of scored cases (partly counts as half). Shown from 5 scored cases." hi="गिने गए केसों में अनुकूल परिणामों का हिस्सा (आंशिक आधा)। 5 गिने गए केसों से दिखाया जाता है।" />} />
         <Row label={<Term k="baseline"><T en="Baseline" hi="बेसलाइन" /></Term>} a={A.exp === null ? na : pct(A.exp)} b={B.exp === null ? na : pct(B.exp)}
-          note={<T en="The usual success rate for lawyers on the same sides in the same court. Compare each advocate's success rate with their own baseline, not with the other advocate's raw rate. Not yet calculated for High Court records." hi="उसी अदालत में उन्हीं पक्षों के वकीलों की सामान्य सफलता दर। हर वकील की सफलता दर की तुलना उसकी अपनी बेसलाइन से करें, दूसरे वकील की कच्ची दर से नहीं। हाई कोर्ट के रिकॉर्ड के लिए अभी गणना नहीं हुई।" />} />
+          note={<T en="The usual success rate for lawyers on the same sides in the same court. Compare each advocate's success rate with their own baseline, not with the other advocate's raw rate. For High Courts, see the comparison with the court's usual below, where available." hi="उसी अदालत में उन्हीं पक्षों के वकीलों की सामान्य सफलता दर। हर वकील की सफलता दर की तुलना उसकी अपनी बेसलाइन से करें, दूसरे वकील की कच्ची दर से नहीं। हाई कोर्ट के रिकॉर्ड के लिए अभी गणना नहीं हुई।" />} />
         <Row label={<Term k="relative"><T en="Relative to baseline" hi="बेसलाइन की तुलना में" /></Term>}
           a={A.rel === null ? na : pts(A.rel)} b={B.rel === null ? na : pts(B.rel)} cls={[ptsClass(A.rel), ptsClass(B.rel)]}
           note={<T en="Percentage points above (+) or below (−) the baseline, adjusted so that a few cases cannot give an extreme figure. Close to 0 means about the usual result for that side." hi="बेसलाइन से ऊपर (+) या नीचे (−) प्रतिशत अंक, इस तरह समायोजित कि कुछ केस अतिशय आँकड़ा न दें। 0 के पास का अर्थ है उस पक्ष का लगभग सामान्य परिणाम।" />} />
+        {(sa || sb) && <>
+          <Row label={<T en="Results against the High Court's usual" hi="हाई कोर्ट के सामान्य स्तर की तुलना में परिणाम" />} a={cell(sa, "result")} b={cell(sb, "result")}
+            note={<T en="Compared with other cases of the same type and side in the advocate's own High Court. A case closed because nobody pursued it counts as unfavourable for the side that filed it." hi="वकील के अपने हाई कोर्ट में उसी प्रकार और पक्ष के केसों से तुलना। पैरवी न होने से बंद केस दायर करने वाले पक्ष के लिए प्रतिकूल गिना जाता है।" />} />
+          <Row label={<T en="Time cases took" hi="केसों में लगा समय" />} a={cell(sa, "time")} b={cell(sb, "time")}
+            note={<T en={<>Against cases of the same type decided in the same year in the same court. It does not show who caused a delay. <Link className="link" href="/standings/">Court standings</Link>.</>} hi={<>उसी अदालत में उसी वर्ष तय हुए उसी प्रकार के केसों से तुलना। इससे यह पता नहीं चलता कि देरी किसकी वजह से हुई। <Link className="link" href="/standings/">वकीलों की स्थिति</Link>।</>} />} />
+        </>}
         <Row label={<T en={<>For the side that filed / for the other side</>} hi="दायर करने वाले पक्ष / दूसरे पक्ष की ओर से" />}
           a={<span className="text-base">{A.pet} / {A.res}</span>} b={<span className="text-base">{B.pet} / {B.res}</span>}
           note={<T en={<>Which side the advocate usually appears for (see <Term k="petitioner">petitioner</Term>). Lawyers for the government mostly defend, which lowers a raw success rate. High Court figures count the latest {Math.max(A.kind === "hc" ? A.sample : 0, B.kind === "hc" ? B.sample : 0) || 300} cases.</>}

@@ -13,6 +13,7 @@ import { profileHref } from "@/lib/links";
 import Avatar from "@/components/Avatar";
 import Term from "@/components/Term";
 import NotAdvice from "@/components/NotAdvice";
+import { usePaceIndex } from "@/lib/pace";
 import LegalAid from "@/components/LegalAid";
 
 export type ScRow = { slug: string; name: string; apps: number; n: number; w: number; l: number; p: number; rel: number | null; first: number; last: number; senior: boolean; govt: boolean; photo?: string | null };
@@ -133,6 +134,19 @@ function ScResults({ p, rows, since }: { p: Problem; rows: ScRow[]; since: numbe
 type Tally = { id: number; n: number; p: number; r: number; fav: number; unf: number; part: number };
 type Adv = { id: number; name: string; slug: string; apps: number; first_year: number; last_year: number };
 
+/** The same court and kind of case on the standings and case-time pages. */
+function PaceLinks({ code, kind }: { code: string; kind: string }) {
+  const c = usePaceIndex()?.courts.find((x) => x.code === code);
+  const q = `?court=${c?.slug}&p=${kind}`;
+  if (!c || (!c.standings[kind] && !c.time[kind])) return null;
+  return (
+    <p className="text-sm flex flex-wrap gap-x-5 gap-y-1.5">
+      {c.standings[kind] && <Link className="link" href={`/standings/${q}`}><T en="See these advocates by results and time" hi="परिणाम और समय के अनुसार वकील देखें" /></Link>}
+      {c.time[kind] && <Link className="link" href={`/case-time/${q}`}><T en="How long these cases take here" hi="यहाँ ऐसे केसों में कितना समय लगता है" /></Link>}
+    </p>
+  );
+}
+
 function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick: (id: string) => void }) {
   const [state, setState] = useState<{ cases: number; since?: number; rows: (Tally & { a?: Adv })[] } | "loading" | "error">("loading");
   const [side, setSide] = useState<"any" | "p" | "r">("any");
@@ -206,6 +220,7 @@ function HcResults({ p, court, onPick }: { p: Problem; court?: CourtOpt; onPick:
         </div>
       ) : (
         <>
+          <PaceLinks code={court.code} kind={p.id} />
           <NotAdvice />
           <div className="flex flex-wrap gap-2" role="group" aria-label="Side">
             {([["any", "Either side", "कोई भी पक्ष"], ["p", "Mostly for the side that filed", "ज़्यादातर दायर करने वाले पक्ष की ओर से"], ["r", "Mostly for the other side", "ज़्यादातर दूसरे पक्ष की ओर से"]] as const).map(([k, en, hi]) => (

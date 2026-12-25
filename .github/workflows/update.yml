@@ -135,6 +135,11 @@ jobs:
           if n == 0:
               raise SystemExit("no cause lists on hand after fetch")
           PY
+      - name: Case times and court standings (branch "hc-pace", rebuilt weekly by pace.yml)
+        run: |
+          git fetch -q --depth=1 origin hc-pace
+          mkdir -p web/public/data && git archive FETCH_HEAD pace | tar -x -C web/public/data
+          python -c 'import json; i=json.load(open("web/public/data/pace/index.json")); n=sum(bool(c["standings"]) for c in i["courts"]); print(n, "courts", i["timed_cases"], "cases"); assert n >= 20'
       - name: Supreme Court statistics
         run: python pipeline/build.py
       - name: Sanity gate
@@ -189,7 +194,7 @@ jobs:
       - name: Smoke test
         run: |
           sleep 20
-          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /cause-lists/ /guide/ /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /data/causelists/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
+          for p in / /rankings/ /judgments/ /insights/ /high-courts/ /open-data/ /cause-lists/ /guide/ /case-time/ /standings/ /delay/ /data/pace/index.json /data/search.json /data/cases.json /data/hc/index.json /data/hcdb/index.json /data/causelists/index.json /high-courts/counsel/ /high-courts/case/ /feed.xml /sitemap.xml; do
             # Pages can answer 503 for a few seconds right after a deploy: retry before calling it a failure
             for i in 1 2 3 4 5; do code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL$p"); [ "$code" = 200 ] && break; sleep 10; done
             echo "$p $code"; test "$code" = 200

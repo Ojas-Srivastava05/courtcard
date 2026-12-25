@@ -111,6 +111,18 @@ to the judgment it came from.
       co-counsel, or open a case by its CNR number.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>Court standings</h4>
+      In each High Court, advocates placed by <b>results and time together</b>, each against that court's own usual figures for the
+      same type of case. Winning often while cases drag is not enough.
+    </td>
+    <td width="50%" valign="top">
+      <h4>Case times, and "Is my case being delayed?"</h4>
+      How long each kind of case takes in every High Court and where your own case stands; a guide to reading the order sheet and
+      the law on adjournments; and a private hearing diary, kept in the browser, that works for any court.
+    </td>
+  </tr>
 </table>
 
 <p align="center">
@@ -263,6 +275,7 @@ domain root; [`deploy/aws.sh`](deploy/aws.sh) puts it on S3 + CloudFront.
 ```text
 courtcard/
 ├── .github/workflows/update.yml   nightly plan → parallel parse → build → gate → deploy → smoke test
+│                 pace.yml     weekly case times and court standings → branch hc-pace
 ├── pipeline/
 │   ├── plan.py           which years changed upstream (ETags) or need the new parser
 │   ├── sc_parse.py       one Supreme Court year → data/parsed/sc/<year>.jsonl.gz
@@ -271,6 +284,7 @@ courtcard/
 │   ├── hc_counsel.py     counsel from High Court judgment and order PDFs (all layouts)
 │   ├── hc_load.py        stream HC PDF archives → Supabase, newest first, within a size budget
 │   ├── hc_s3.py          HC orders → static sharded JSON in S3 (see docs/hc-data-v1.md)
+│   ├── hc_pace.py        case times and court standings from the static dataset + registration dates
 │   ├── build.py          baselines, era disambiguation, profiles, opposing counsel → JSON
 │   ├── check.py          sanity gate: never publish a build that lost data
 │   ├── corrections.json  manual merges and exclusions, applied on every build
@@ -323,8 +337,12 @@ Courtcard publishes facts about professionals by name, so it holds itself to a f
       form and `corrections.json`
 - [x] **Open High Court cause lists** for courts that publish the daily list without a captcha or login, starting
       with Telangana, Gauhati and Sikkim (`docs/cause-lists.md`)
-- [ ] **Guide chatbot.** The backend is deployed (`infra/guide`); the site shows it only when `GUIDE_URL` is set
-      and answers once the owner stores the model key in SSM `/courtcard/guide/llm-key`
+- [x] **Court standings and case times** (`pipeline/hc_pace.py`): results and time together, by court and kind of case, rebuilt weekly
+      (not Delhi: the open data does not record how its cases ended)
+- [x] **Guide chatbot** (`infra/guide`); the site shows it when `GUIDE_URL` is set
+- [ ] **Adjournments and missed appearances.** The open High Court data holds about one order per case, so who asked for each date cannot
+      be counted fairly. It needs bulk access to daily order sheets.
+- [ ] **District courts.** Their records are open case by case behind a captcha, not in bulk; the hearing diary covers them for now.
 - [ ] **Daily orders and records of proceedings from sci.gov.in.** These sit behind a captcha, and Courtcard will not
       bypass it. The pipeline is ready to take them as another source if the Registry grants bulk access.
 - [ ] **Bar Council and Advocate-on-Record rolls.** Not published in a reusable form; if they are, they would replace

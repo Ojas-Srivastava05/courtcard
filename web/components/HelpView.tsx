@@ -55,6 +55,10 @@ export default function HelpView() {
                 hi="आपके तरह के केस और आपकी अदालत में अनुभव के बारे में पूछना अक्सर उपयोगी होता है। हो सके तो एक से ज़्यादा वकीलों से मिलें, और फ़ीस के बारे में लिखित में पूछें। अगर आप वकील का ख़र्च नहीं उठा सकते, तो आपको मुफ़्त वकील मिल सकता है।" /></p>
           <p><Link className="link" href="/find/"><T en="Find advocates who handle cases like yours" hi="आपके जैसे केस संभालने वाले वकील खोजें" /></Link></p>
         </Q>
+        <Q id="delay" en="My case is taking very long. What can I do?" hi="मेरे केस में बहुत समय लग रहा है। मैं क्या करूँ?">
+          <p><T en={<><Link className="link" href="/case-time/">Check the usual time</Link> for your court and kind of case first. Then <Link className="link" href="/delay/">see who asked for each adjournment</Link>, what the law allows and what to ask your lawyer.</>}
+                hi={<>पहले अपनी अदालत और केस के प्रकार का <Link className="link" href="/case-time/">सामान्य समय देखें</Link>। फिर <Link className="link" href="/delay/">देखें कि हर स्थगन किसने माँगा</Link>, क़ानून क्या कहता है और वकील से क्या पूछना है।</>} /></p>
+        </Q>
         <section id="glossary" className="scroll-mt-24 py-6">
           <h2 className="serif text-xl sm:text-2xl font-semibold"><T en="Words you will see" hi="शब्द जो आप देखेंगे" /></h2>
           <dl className="mt-3 grid gap-4 max-w-[68ch]">
@@ -70,7 +74,7 @@ export default function HelpView() {
       <div className="lg:sticky lg:top-20 grid gap-4">
         <nav aria-label="On this page" className="text-sm card p-4">
           <ul className="space-y-1.5">
-            {[["cnr", "What is a CNR?", "CNR क्या है?"], ["case-number", "Case number", "केस नंबर"], ["baseline", "Relative to baseline", "बेसलाइन की तुलना में"], ["covers", "What is covered", "क्या शामिल है"], ["choose", "Choosing a lawyer", "वकील चुनना"], ["glossary", "Words you will see", "शब्दावली"]].map(([id, en, hi]) => (
+            {[["cnr", "What is a CNR?", "CNR क्या है?"], ["case-number", "Case number", "केस नंबर"], ["baseline", "Relative to baseline", "बेसलाइन की तुलना में"], ["covers", "What is covered", "क्या शामिल है"], ["delay", "A case taking very long", "केस में बहुत समय"], ["choose", "Choosing a lawyer", "वकील चुनना"], ["glossary", "Words you will see", "शब्दावली"]].map(([id, en, hi]) => (
               <li key={id}><a className="link" href={`#${id}`}><T en={en} hi={hi} /></a></li>
             ))}
           </ul>

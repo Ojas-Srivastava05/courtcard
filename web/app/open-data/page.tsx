@@ -43,6 +43,7 @@ export default function Page() {
         <li><code>/data/adv/&lt;slug&gt;.json</code>: a full advocate profile, including every judgment.</li>
         <li><code>/data/j/&lt;year&gt;.json</code>: every judgment of a year with its counsel.</li>
         <li><code>/data/cases.json</code>: the judgment search index.</li>
+        <li><code>/data/pace/index.json</code>: how long High Court cases take, by court and kind of case; <code>/data/pace/standings-&lt;court&gt;-&lt;kind&gt;.json</code>: court standings.</li>
         <li><code>/data/causelists/index.json</code>: open High Court cause lists on hand, with one file per court and date.</li>
         <li><code>/feed.xml</code>: RSS feed of newly added judgments.</li>
         <li>The parsed source records for every year are on the <a className="link" href="https://github.com/Ojas-Srivastava05/courtcard/tree/data" target="_blank" rel="noopener noreferrer"><code>data</code> branch</a> of the repository.</li>
