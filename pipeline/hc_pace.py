@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -61,16 +62,22 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, file=sys.stderr, flush=True)
 
 
-def fetch(url, tries=6):
+def request(url, tries=7, method="GET", **headers):
+    """(headers, body), trying again after network trouble; a file that is not there fails at once."""
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "courtcard-pipeline"}), timeout=90) as r:
-                b = r.read()
-            return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
+            rq = urllib.request.Request(url, method=method, headers={"User-Agent": "courtcard-pipeline", **headers})
+            with urllib.request.urlopen(rq, timeout=90) as r:
+                return r.headers, r.read()
         except Exception as e:
             if i == tries - 1 or getattr(e, "code", 0) in (403, 404):
                 raise
             time.sleep(1.5 * 2 ** i)
+
+
+def fetch(url):
+    b = request(url)[1]
+    return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
 
 
 def key(cnr):
@@ -136,8 +143,7 @@ class RangeFile(io.RawIOBase):
 
     def __init__(self, url):
         self.url, self.pos = url, 0
-        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as r:
-            self.size = int(r.headers["Content-Length"])
+        self.size = int(request(url, method="HEAD")[0]["Content-Length"])
 
     def readable(self): return True
     def seekable(self): return True
@@ -151,16 +157,7 @@ class RangeFile(io.RawIOBase):
         n = self.size - self.pos if n is None or n < 0 else min(n, self.size - self.pos)
         if n <= 0:
             return b""
-        for i in range(6):
-            try:
-                rq = urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{self.pos + n - 1}"})
-                with urllib.request.urlopen(rq, timeout=90) as r:
-                    b = r.read()
-                break
-            except Exception:
-                if i == 5:
-                    raise
-                time.sleep(1.5 * 2 ** i)
+        b = request(self.url, Range=f"bytes={self.pos}-{self.pos + n - 1}")[1]
         self.pos += len(b)
         return b
 
@@ -180,6 +177,12 @@ def registrations(path):
         if cnr and d is not None:
             ks.append(key(cnr)); ds.append(d)
     return np.array(ks, "u8"), np.array(ds, "i4")
+
+
+def registrations_many(paths):
+    with cf.ThreadPoolExecutor(6) as ex:
+        got = list(ex.map(registrations, paths))
+    return np.concatenate([k for k, _ in got]), np.concatenate([d for _, d in got])
 
 
 def standings(cases, app, names, recent_year):
@@ -335,11 +338,13 @@ def main():
         log(f"{len(K):,} decided cases, {len(names):,} advocates; reading registration dates")
         rk, rd = [], []
         files = metadata_files()
-        for j, (k, d) in enumerate(ex.map(registrations, files, chunksize=4)):
+        random.Random(1).shuffle(files)                # large and small files evenly over the workers
+        batches = [files[i:i + 12] for i in range(0, len(files), 12)]
+        for j, (k, d) in enumerate(ex.map(registrations_many, batches)):
             keep = np.isin(k, K) if n_shards < 4096 else slice(None)
             rk.append(k[keep]); rd.append(d[keep])
-            if j % 200 == 0:
-                log(f"metadata {j + 1}/{len(files)}")
+            if j % 20 == 0:
+                log(f"metadata {min(len(files), 12 * (j + 1))}/{len(files)}")
     rk, rd = np.concatenate(rk), np.concatenate(rd)
     order = np.lexsort((rd, rk))                      # earliest registration first for each case
     rk, rd = rk[order], rd[order]
