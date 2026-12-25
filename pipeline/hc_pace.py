@@ -10,6 +10,7 @@ metadata. Method (also on /methodology/):
 * A case's time runs from its registration to the latest order on record, for cases with a recorded disposal.
 * It is compared only with cases of the same court, the same case type ("CRL.A", not all criminal work) and the same year
   of decision, when there are at least MIN_COHORT of them. `time` is the share of those cases that took longer: 50 is usual.
+* Cases closed because nobody appeared are left out of the time comparison, so they earn no credit for being quick.
 * A result is compared with the usual rate for the same court, case type and side.
 * Both are pulled towards "usual" for small records (K_TIME, K_RESULT notional average cases).
 * Position: the average of the advocate's place by result and place by time. Neither alone decides it.
@@ -48,6 +49,9 @@ OUT_CODE = {"p": 1, "r": 2, "h": 3}
 SIDE = {"p": 1, "r": 2, "u": 0}
 # closed because the side that filed did not turn up or follow up ("DISMISSED FOR DEFAULT", "want of prosecution")
 NO_SHOW = re.compile(r"\bdefault\b|(?:non|want of)[\s-]*prosecution|non[\s-]*appearance", re.I)
+# law firms, and labels read as names, have no place in a list of advocates (they still count as cases of the court)
+NOT_LISTED = re.compile(r"\bassociates\b|\bchambers\b|\bllp\b|\blaw (?:firm|global|juris)\b|^(?:live|sbg) law$|\btoday$|"
+                        r"^(?:supp|add|addl|sr)[\s.-]*(?:scc|cgc|pccg|ag|aag|gp|[ivx]+)$", re.I)
 EPOCH = datetime.date(1970, 1, 1).toordinal()
 
 
@@ -107,7 +111,7 @@ def shard_cases(shards):
                 ks.append(key(cnr)); ds.append(d); ct.append(cts[t]); oc.append(OUT_CODE.get(r["o"], 0))
                 ns.append(bool(NO_SHOW.search(r["disp"])))
                 for name, side, slug in r["counsel"]:
-                    if slug:
+                    if slug and not NOT_LISTED.search(name):
                         ai.append(i); asd.append(SIDE.get(side, 0))
                         asl.append(slugs.setdefault((slug, name), len(slugs)))
     return (np.array(ks, "u8"), np.array(ds, "i4"), np.array(ct, "i4"), np.array(oc, "i1"), np.array(ns, "?"), [(*t, names[t]) for t in cts],
@@ -183,6 +187,7 @@ def standings(cases, app, names, recent_year):
     size = grp.transform("size").to_numpy()
     longer = (100 * (1 - (grp.rank(method="average").to_numpy() - 0.5) / size)).astype("f4")
     longer[size < MIN_COHORT] = np.nan
+    longer[c["no_show"].to_numpy()] = np.nan          # a case closed because nobody came is not a quick case
     i = app["case"].to_numpy()
     a = pd.DataFrame({"slug": app["slug"].to_numpy(), "court": c["court"].to_numpy()[i], "kind": c["kind"].to_numpy()[i],
                       "code": c["code"].to_numpy()[i], "side": app["side"].to_numpy(), "year": c["year"].to_numpy()[i],
@@ -260,7 +265,7 @@ def test():
     days = np.where(code == 0, rng.integers(1000, 3000, n), rng.integers(10, 60, n))
     days = np.where((who == 1), days * 0.6, days).astype(int)
     out = np.where(rng.random(n) < np.where(who == 1, 0.8, 0.5), 1, 2)
-    cases = pd.DataFrame({"court": 0, "code": code, "year": 2025, "kind": "criminal", "days": days, "outcome": out, "no_show": who == 0})
+    cases = pd.DataFrame({"court": 0, "code": code, "year": 2025, "kind": "criminal", "days": days, "outcome": out, "no_show": False})
     app = pd.DataFrame({"case": np.arange(n), "slug": who, "side": 1})
     el, rows = standings(cases, app, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "criminal"]
     assert el == 3 and rows[0][0] == "b", rows
@@ -271,6 +276,11 @@ def test():
     app2 = app.assign(side=2)
     r2 = {x[0]: x for x in standings(cases, app2, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "all"][1]}
     assert r2["b"][7] < 0 < r2["a"][7]
+    # cases closed for non-appearance earn no credit for time
+    early = cases.assign(no_show=(who == 1) & (days < 1200))
+    r3 = {x[0]: x for x in standings(early, app, [("a", "A"), ("b", "B"), ("c", "C")], 2023)[0, "all"][1]}
+    assert r3["b"][8] < r["b"][8] and r3["b"][9] < r["b"][9], (r3["b"], r["b"])
+    cases["no_show"] = who == 0
     d = durations(cases, ["A", "B"], 2023)[0]["criminal"]
     assert d["n"] == n and d["no_show"] == (who == 0).sum() and len(d["q"]) == 21 and d["q"] == sorted(d["q"]) and {t[0] for t in d["types"]} == {"A", "B"}
     assert day("2047-01-01") is None and day("1212-12-12") is None and day("1970-01-02") == 1 and day("") is None
@@ -278,6 +288,9 @@ def test():
     for x, want in (("Disposed off/Dismissed for default", 1), ("Dismiss For Default/Want of Prosecution", 1), ("DISMISSED FOR NON-PROSECUTION", 1),
                     ("D.F.D. FOR NON APPEARANCE", 1), ("DISMISSED", 0), ("WITHDRAWN BY PROSECUTION", 0)):
         assert bool(NO_SHOW.search(x)) == bool(want), x
+    for x, want in (("Desai Associates", 1), ("Live Law", 1), ("Sr. Cgc", 1), ("Sr. -Iii", 1), ("J. Today", 1), ("Ag Joshi", 0), ("S. K. Law", 0),
+                    ("C. N. Prabhakaran Sr", 0), ("Sr. V. Tekchand", 0)):
+        assert bool(NOT_LISTED.search(x)) == bool(want), x
     print("ok")
 
 

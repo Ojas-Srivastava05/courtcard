@@ -338,6 +338,7 @@ Courtcard publishes facts about professionals by name, so it holds itself to a f
 - [x] **Open High Court cause lists** for courts that publish the daily list without a captcha or login, starting
       with Telangana, Gauhati and Sikkim (`docs/cause-lists.md`)
 - [x] **Court standings and case times** (`pipeline/hc_pace.py`): results and time together, by court and kind of case, rebuilt weekly
+      (not Delhi: the open data does not record how its cases ended)
 - [x] **Guide chatbot** (`infra/guide`); the site shows it when `GUIDE_URL` is set
 - [ ] **Adjournments and missed appearances.** The open High Court data holds about one order per case, so who asked for each date cannot
       be counted fairly. It needs bulk access to daily order sheets.

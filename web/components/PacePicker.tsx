@@ -22,6 +22,7 @@ export default function PacePicker({ ix, path, has }: { ix: PaceIndex; path: str
   const t = useT();
   const cur = ix.courts.find((c) => c.slug === court);
   const courts = [...ix.courts].filter((c) => has(c, "all")).sort((a, b) => courtShort(a.name).localeCompare(courtShort(b.name)));
+  const missing = ix.courts.filter((c) => !Object.keys(c.time).length).map((c) => courtShort(c.name)).join(", ");
   const sel = "mt-1.5 h-11 px-3 w-full text-[15px]";
   return (
     <div className="grid sm:grid-cols-2 gap-4">
@@ -36,6 +37,7 @@ export default function PacePicker({ ix, path, has }: { ix: PaceIndex; path: str
           {Object.entries(KIND_LABEL).map(([k, [en, hi]]) => <option key={k} value={k} disabled={!!cur && !has(cur, k)}>{t(en, hi)}</option>)}
         </select>
       </label>
+      {missing && <p className="text-[13px] text-muted sm:col-span-2"><T en={`Not available: ${missing}. The open data does not record how its cases ended.`} hi={`उपलब्ध नहीं: ${missing}। खुले डेटा में यह दर्ज नहीं कि वहाँ केस कैसे ख़त्म हुए।`} /></p>}
     </div>
   );
 }

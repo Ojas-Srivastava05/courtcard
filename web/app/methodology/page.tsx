@@ -149,7 +149,7 @@ export default function Methodology() {
       <p className="mt-3">The <Link className="link" href="/standings/">court standings</Link> use two measures, each against the same court:</p>
       <ul className="list-disc pl-5 space-y-2 mt-2">
         <li><b>Results.</b> The advocate&rsquo;s favourable share of scored cases, minus the usual share for the same court, case type and side: <code className="text-accent">Σ(result − usual) ÷ (scored + 15)</code>, in percentage points. A partly allowed case counts as half.</li>
-        <li><b>Time.</b> For each case, the share of cases of the same court, the same case type and the same year of decision that took longer. The figure shown is the average: <code className="text-accent">(Σ share + 50 × 20) ÷ (timed cases + 20)</code>. 50 is usual; above 50 is quicker.</li>
+        <li><b>Time.</b> For each case, the share of cases of the same court, the same case type and the same year of decision that took longer. The figure shown is the average: <code className="text-accent">(Σ share + 50 × 20) ÷ (timed cases + 20)</code>. 50 is usual; above 50 is quicker. Cases closed because no one appeared are left out, so they earn no credit for being quick.</li>
       </ul>
       <p className="mt-3">
         The place is the average of the place by results and the place by time, with equal weight. An advocate needs 20 timed cases, 10 scored
@@ -159,7 +159,8 @@ export default function Methodology() {
       <p className="mt-3">
         Adjournments and missed appearances are not used. The open dataset holds about one order per case, usually the last, so it does not show who
         asked for each date. Cases closed because no one appeared are counted for the court on the case times page, not against an advocate. Time
-        also depends on the court, the other side and the case, so it is not evidence of anyone&rsquo;s conduct. The figures are rebuilt weekly.
+        also depends on the court, the other side and the case, so it is not evidence of anyone&rsquo;s conduct. Law firms are not listed. Delhi has
+        no figures because the open data does not record how its cases ended. The figures are rebuilt weekly.
       </p>
 
       <H>10. Updates and reproducibility</H>
