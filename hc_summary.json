@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-28",
- "cases": 796960,
- "with_advocate": 793525,
- "profiles": 12535,
+ "generated": "2026-12-29",
+ "cases": 796691,
+ "with_advocate": 793256,
+ "profiles": 12533,
  "courts": {
   "allahabad": {
    "name": "Allahabad High Court",
@@ -17,7 +17,7 @@
   },
   "bombay": {
    "name": "Bombay High Court",
-   "cases": 186784,
+   "cases": 186515,
    "benches": [
     "Aurangabad",
     "Bombay (Appellate)",
@@ -29,7 +29,7 @@
    ],
    "from": "1998-11-09",
    "to": "5000-01-01",
-   "advocates": 3837
+   "advocates": 3835
   },
   "hp": {
    "name": "High Court of Himachal Pradesh",
@@ -55,7 +55,7 @@
  "min_ranked": 30,
  "min_profile": 10,
  "outcomes": {
-  "other": 662815,
+  "other": 662546,
   "pet_win": 89120,
   "res_win": 44043,
   "partial": 982
